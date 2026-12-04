@@ -1,0 +1,7 @@
+# Lightweight runtime dependencies for Vercel serverless deployment (< 45 MB unzipped)
+fastapi>=0.115.0
+gymnasium>=1.0.0
+httpx>=0.27.0
+numpy>=1.26.0
+pydantic>=2.7.0
+pyyaml>=6.0.1

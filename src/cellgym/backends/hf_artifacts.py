@@ -4,6 +4,8 @@ from __future__ import annotations
 
 import importlib
 import json
+import os
+import tempfile
 import warnings
 from collections.abc import Mapping
 from dataclasses import dataclass
@@ -11,9 +13,7 @@ from pathlib import Path
 from typing import Any
 
 import numpy as np
-from huggingface_hub import hf_hub_download
 from numpy.typing import NDArray
-from safetensors.numpy import load_file as safetensors_load_numpy
 
 DEFAULT_HF_REPO_ID = "google/cellgemma-e4b"
 KNOWN_DECODER_ASSAYS: dict[str, str] = {
@@ -72,10 +72,51 @@ def _parse_mean_delta_payload(payload: Any) -> dict[str, float]:
     )
 
 
+hf_hub_download: Any = None
+
+
+def _hf_download(
+    *,
+    repo_id: str,
+    filename: str,
+    cache_dir: str | None = None,
+    local_files_only: bool = False,
+) -> str:
+    if hf_hub_download is not None:
+        return str(
+            hf_hub_download(
+                repo_id=repo_id,
+                filename=filename,
+                cache_dir=cache_dir,
+                local_files_only=local_files_only,
+            )
+        )
+    try:
+        hub = importlib.import_module("huggingface_hub")
+    except ImportError as exc:
+        raise RuntimeError(
+            "Fetching Hugging Face artifacts requires 'cellgym[hf]' (huggingface-hub>=0.24)."
+        ) from exc
+    return str(
+        hub.hf_hub_download(
+            repo_id=repo_id,
+            filename=filename,
+            cache_dir=cache_dir,
+            local_files_only=local_files_only,
+        )
+    )
+
+
 def _load_safetensors_as_numpy(path: Path) -> dict[str, NDArray[np.float32]]:
     """Load safetensors weights as float32 NumPy arrays with optional Torch bf16 fallback."""
     try:
-        raw = safetensors_load_numpy(str(path))
+        st_np = importlib.import_module("safetensors.numpy")
+    except ImportError as exc:
+        raise RuntimeError(
+            "Loading model.safetensors requires 'cellgym[hf]' (safetensors>=0.4.3)."
+        ) from exc
+    try:
+        raw = st_np.load_file(str(path))
         return {k: np.asarray(v, dtype=np.float32) for k, v in raw.items()}
     except Exception as numpy_exc:
         try:
@@ -120,7 +161,13 @@ class CellGemmaArtifactStore:
         local_files_only: bool = False,
     ) -> None:
         self.repo_id = repo_id
-        self.cache_dir = Path(cache_dir) if cache_dir is not None else None
+        if cache_dir is not None:
+            self.cache_dir: Path | None = Path(cache_dir)
+        elif os.environ.get("VERCEL"):
+            # Vercel's home directory is read-only; route HF cache writes to /tmp
+            self.cache_dir = Path(tempfile.gettempdir()) / "cellgym_hf_cache"
+        else:
+            self.cache_dir = None
         self.local_files_only = local_files_only
 
     def fetch_file(self, filename: str, *, local_files_only: bool | None = None) -> Path:
@@ -133,7 +180,7 @@ class CellGemmaArtifactStore:
         offline = self.local_files_only if local_files_only is None else local_files_only
         cache_arg = str(self.cache_dir) if self.cache_dir is not None else None
         try:
-            downloaded = hf_hub_download(
+            downloaded = _hf_download(
                 repo_id=self.repo_id,
                 filename=filename,
                 cache_dir=cache_arg,
@@ -143,7 +190,7 @@ class CellGemmaArtifactStore:
         except Exception as exc:
             if not offline:
                 try:
-                    cached = hf_hub_download(
+                    cached = _hf_download(
                         repo_id=self.repo_id,
                         filename=filename,
                         cache_dir=cache_arg,

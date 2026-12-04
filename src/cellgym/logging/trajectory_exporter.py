@@ -2,16 +2,38 @@
 
 from __future__ import annotations
 
+import importlib
 from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any, cast
 
-import anndata as ad
 import numpy as np
-import pandas as pd
 from numpy.typing import NDArray
 
 from cellgym.biology.catalog import PANEL_50_GENES
 from cellgym.biology.state import CellPopulationState
+
+if TYPE_CHECKING:
+    import anndata as ad
+    import pandas as pd
+
+
+def _import_pandas() -> Any:
+    try:
+        return importlib.import_module("pandas")
+    except ImportError as exc:
+        raise RuntimeError(
+            "Trajectory DataFrame/Parquet export requires 'cellgym[export]' "
+            "(pandas>=2.2.0, pyarrow>=15.0.0)."
+        ) from exc
+
+
+def _import_anndata() -> Any:
+    try:
+        return importlib.import_module("anndata")
+    except ImportError as exc:
+        raise RuntimeError(
+            "AnnData (.h5ad) export requires 'cellgym[export]' (anndata>=0.10.0)."
+        ) from exc
 
 
 class TrajectoryExporter:
@@ -69,7 +91,6 @@ class TrajectoryExporter:
             row[f"metric_{metric_k}"] = float(metric_v)
         self._step_rows.append(row)
 
-        # Store single-cell noisy profiles if full scRNA-seq was assayed; otherwise population summary
         if assay_out.single_cell_log_cpm is not None and assay_out.single_cell_log_cpm.shape[1] == len(
             state.gene_names
         ):
@@ -107,7 +128,8 @@ class TrajectoryExporter:
 
     def to_dataframe(self) -> pd.DataFrame:
         """Return step-level RL trajectories as a pandas DataFrame."""
-        return pd.DataFrame(self._step_rows)
+        pd_mod = _import_pandas()
+        return pd_mod.DataFrame(self._step_rows)
 
     def export_parquet(self, path: str | Path) -> Path:
         """Write step-level trajectory table to a Parquet file."""
@@ -122,28 +144,33 @@ class TrajectoryExporter:
         if not self._expr_rows or self._gene_names is None:
             raise ValueError("No trajectory steps recorded; cannot build AnnData.")
 
+        ad_mod = _import_anndata()
+        pd_mod = _import_pandas()
         x_mat = np.stack(self._expr_rows, axis=0).astype(np.float32)
-        obs_df = pd.DataFrame(self._obs_rows)
+        obs_df = pd_mod.DataFrame(self._obs_rows)
         obs_df.index = obs_df["cell_id"].astype(str)
 
         panel_set = set(PANEL_50_GENES)
-        var_df = pd.DataFrame(
+        var_df = pd_mod.DataFrame(
             {
                 "gene_symbol": list(self._gene_names),
                 "in_50_panel": [g in panel_set for g in self._gene_names],
                 "is_curated": [not g.startswith("ENSG_PC_") for g in self._gene_names],
             },
-            index=pd.Index(list(self._gene_names), name="gene_symbol"),
+            index=pd_mod.Index(list(self._gene_names), name="gene_symbol"),
         )
-        return ad.AnnData(
-            X=x_mat,
-            obs=obs_df,
-            var=var_df,
-            uns={
-                "task_name": self.task_name,
-                "n_steps_recorded": len(self._step_rows),
-                "units": "log2(1 + CPM)",
-            },
+        return cast(
+            "ad.AnnData",
+            ad_mod.AnnData(
+                X=x_mat,
+                obs=obs_df,
+                var=var_df,
+                uns={
+                    "task_name": self.task_name,
+                    "n_steps_recorded": len(self._step_rows),
+                    "units": "log2(1 + CPM)",
+                },
+            ),
         )
 
     def export_anndata(self, path: str | Path) -> Path:
