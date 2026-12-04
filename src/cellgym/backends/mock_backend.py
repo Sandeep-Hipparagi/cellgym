@@ -460,15 +460,19 @@ class MockCellGemmaBackend(CellGemmaBackend):
         )
         rng = np.random.default_rng((query_hash ^ effective_seed) & 0xFFFFFFFFFFFFFFFF)
 
-        # Stochastic sampling across curated + background genes
+        # Stochastic sampling across perturbed + background genes
+        # Keep in-distribution unperturbed genes clean while letting OOD/novel queries exhibit high variance
         noise_scale = effective_temp * novelty_sigma
         noisy_scores = residual_target.copy()
         if noise_scale > 0.0:
-            # Perturb curated genes with moderate noise and background genes with smaller noise
             curated = min(100, len(noisy_scores))
-            noisy_scores[:curated] += rng.normal(0.0, noise_scale, size=curated).astype(np.float32)
+            active_curated = np.abs(residual_target[:curated]) > 0.05
+            bg_sigma = noise_scale * (0.45 if novelty_sigma > 0.5 else 0.08)
+            curated_noise = rng.normal(0.0, 1.0, size=curated).astype(np.float32)
+            per_gene_sigma = np.where(active_curated, noise_scale, bg_sigma).astype(np.float32)
+            noisy_scores[:curated] += curated_noise * per_gene_sigma
             noisy_scores[curated:] += rng.normal(
-                0.0, noise_scale * 0.18, size=len(noisy_scores) - curated
+                0.0, bg_sigma * 0.5, size=len(noisy_scores) - curated
             ).astype(np.float32)
 
         k = min(self._top_residual_k, len(noisy_scores))
@@ -476,10 +480,11 @@ class MockCellGemmaBackend(CellGemmaBackend):
         top_idx = np.argpartition(abs_scores, -k)[-k:]
         ordered_idx = top_idx[np.argsort(abs_scores[top_idx])[::-1]]
 
+        min_emit_threshold = 0.22
         tokens: list[str] = []
         for idx in ordered_idx:
             score = float(noisy_scores[int(idx)])
-            if abs(score) < 0.05:
+            if abs(score) < min_emit_threshold:
                 continue
             sign = "+" if score >= 0.0 else "-"
             tokens.append(f"{sign}{query.gene_names[int(idx)]}")

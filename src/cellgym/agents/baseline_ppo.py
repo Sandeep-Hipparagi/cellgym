@@ -14,7 +14,7 @@ from cellgym.envs.biolab_env import BioLabEnv
 def _softmax(logits: NDArray[np.float32]) -> NDArray[np.float32]:
     shifted = logits - np.max(logits, axis=-1, keepdims=True)
     exp = np.exp(shifted)
-    return (exp / np.sum(exp, axis=-1, keepdims=True)).astype(np.float32)
+    return np.asarray(exp / np.sum(exp, axis=-1, keepdims=True), dtype=np.float32)
 
 
 def _sigmoid(x: NDArray[np.float32]) -> NDArray[np.float32]:
