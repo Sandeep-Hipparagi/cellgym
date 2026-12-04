@@ -1,0 +1,20 @@
+# Strict experimental budget for pathway discovery
+initial_budget_usd: 2500.0
+max_hours: 240.0
+max_steps: 8
+min_viability: 0.05
+assay_costs_usd:
+  viability_only: 20.0
+  targeted_panel_50: 120.0
+  bulk_rna_seq: 450.0
+  full_scrna_seq: 1500.0
+assay_durations_hours:
+  viability_only: 2.0
+  targeted_panel_50: 6.0
+  bulk_rna_seq: 24.0
+  full_scrna_seq: 48.0
+intervention_costs_usd:
+  small_molecule: 110.0
+  cytokine: 160.0
+  crispr: 450.0
+  patient_tumor_baseline: 60.0

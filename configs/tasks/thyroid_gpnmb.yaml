@@ -1,0 +1,14 @@
+name: thyroid_gpnmb
+baseline_profile: B-CPAP
+primary_biomarker: GPNMB
+screen_mode: small_molecule
+target_killing_threshold: 0.60
+target_signature:
+  GPNMB: 8.5
+  HLA-A: 7.5
+  B2M: 7.5
+  CXCL10: 5.5
+toxicity_weight: 1.1
+ood_penalty_weight: 0.8
+budget_efficiency_weight: 0.15
+max_steps: 8

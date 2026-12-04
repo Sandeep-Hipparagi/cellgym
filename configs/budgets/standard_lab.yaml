@@ -1,0 +1,20 @@
+# Standard academic/biotech virtual lab budget
+initial_budget_usd: 6000.0
+max_hours: 336.0
+max_steps: 12
+min_viability: 0.05
+assay_costs_usd:
+  viability_only: 20.0
+  targeted_panel_50: 120.0
+  bulk_rna_seq: 450.0
+  full_scrna_seq: 1500.0
+assay_durations_hours:
+  viability_only: 2.0
+  targeted_panel_50: 6.0
+  bulk_rna_seq: 24.0
+  full_scrna_seq: 48.0
+intervention_costs_usd:
+  small_molecule: 100.0
+  cytokine: 150.0
+  crispr: 420.0
+  patient_tumor_baseline: 75.0

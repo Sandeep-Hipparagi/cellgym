@@ -1,0 +1,16 @@
+name: pathway_discovery
+baseline_profile: nsclc_egfr_tki_resistant
+target_signature:
+  MYC: 4.5
+  STAT3: 4.0
+  KRAS: 4.8
+  BCL2: 3.8
+  TP53: 8.2
+  CDKN2A: 7.5
+  HLA-A: 8.5
+crispr_edit_penalty: 0.35
+non_crispr_penalty: 0.15
+signature_weight: 2.5
+toxicity_weight: 1.0
+ood_penalty_weight: 0.8
+max_steps: 8

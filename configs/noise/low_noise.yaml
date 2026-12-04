@@ -1,0 +1,8 @@
+# Low-noise ablation profile for debugging and unit experiments
+library_size_mean: 20000.0
+library_size_cv: 0.10
+nb_dispersion: 0.05
+dropout_midpoint: 0.8
+dropout_steepness: 2.0
+batch_effect_std: 0.02
+enable_batch_effects: false

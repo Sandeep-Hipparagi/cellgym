@@ -1,0 +1,21 @@
+defaults:
+  - tasks: sensitization
+  - noise: scrna_realistic
+  - budgets: standard_lab
+
+backend:
+  type: mock
+  model_id: google/cellgemma-e4b
+  temperature: 0.7
+  max_new_tokens: 8192
+  do_sample: true
+  quantization: 4bit
+  n_rollouts_uncertainty: 3
+
+environment:
+  n_genes: 20000
+  n_cells: 64
+  observed_panel_size: 256
+  max_steps: 12
+  min_viability: 0.05
+  seed: 42

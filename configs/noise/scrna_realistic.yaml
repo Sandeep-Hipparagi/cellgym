@@ -1,0 +1,8 @@
+# Realistic single-cell RNA-seq technical noise profile
+library_size_mean: 10000.0
+library_size_cv: 0.35
+nb_dispersion: 0.18
+dropout_midpoint: 2.2
+dropout_steepness: 1.4
+batch_effect_std: 0.12
+enable_batch_effects: true

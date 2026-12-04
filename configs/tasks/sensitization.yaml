@@ -1,0 +1,13 @@
+name: sensitization
+baseline_profile: melanoma_braf_resistant
+primary_biomarker: GPNMB
+target_signature:
+  GPNMB: 9.5
+  HLA-A: 8.8
+  B2M: 9.2
+  CD274: 6.5
+  CXCL10: 7.0
+toxicity_weight: 1.2
+ood_penalty_weight: 0.8
+budget_efficiency_weight: 0.15
+max_steps: 12
