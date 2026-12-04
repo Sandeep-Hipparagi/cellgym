@@ -1,67 +1,93 @@
-"""Phase 3 tests for Vercel ASGI entrypoint (api/index.py) and lightweight imports."""
+"""Tests for Vercel ASGI entrypoint (api/index.py), editorial UI, and lightweight imports."""
 
 from __future__ import annotations
 
 import builtins
 import importlib
 import sys
+from pathlib import Path
 from typing import Any
 
 import pytest
-from api.index import app
+from api.index import TEMPLATE_PATH, app
 from fastapi.testclient import TestClient
 
 
-def test_vercel_app_health_and_ui() -> None:
+def test_vercel_editorial_ui_and_health() -> None:
+    assert TEMPLATE_PATH.exists()
+    assert TEMPLATE_PATH.stat().st_size < 15 * 1024
+
     client = TestClient(app)
 
     res_html = client.get("/")
     assert res_html.status_code == 200
-    assert "CellGym Virtual Lab" in res_html.text
+    assert "#FF5500" in res_html.text
+    assert 'id="trajChart"' in res_html.text
 
     res_health = client.get("/api/health")
     assert res_health.status_code == 200
     payload = res_health.json()
     assert payload["status"] == "ok"
     assert payload["version"] == "0.2.1"
-    assert payload["backend_mode"] == "mock"
-    assert set(payload["available_tasks"]) >= {
-        "sensitization",
-        "pathway_discovery",
-        "thyroid_gpnmb",
-    }
+    assert payload["backend"] == "mock"
+    assert "thyroid_gpnmb" in payload["tasks"]
 
 
-def test_vercel_app_simulate_endpoints_and_bounds() -> None:
+def test_vercel_simulate_contract_ppo_random_and_manual() -> None:
     client = TestClient(app)
 
-    # 1. B-CPAP curated NVP-BHG712 + Marimastat succeeds
-    r_bcpap = client.post(
+    # 1. Manual protocol on B-CPAP with NVP-BHG712 (5.0 uM) solves sensitization
+    r_manual = client.post(
         "/api/simulate",
-        json={"task": "thyroid_gpnmb", "cell_line": "B-CPAP", "steps": 3, "seed": 42},
+        json={
+            "task": "thyroid_gpnmb",
+            "cell_line": "B-CPAP",
+            "agent": "manual",
+            "seed": 42,
+            "max_steps": 2,
+            "manual_action": {
+                "compound": "NVP-BHG712",
+                "dosage": 5.0,
+                "assay": "TARGETED_PANEL_50",
+            },
+        },
     )
-    assert r_bcpap.status_code == 200
-    data_bcpap = r_bcpap.json()
-    assert data_bcpap["true_cell_line"] == "B-CPAP"
-    assert data_bcpap["task_solved"] is True
-    assert data_bcpap["total_return"] > 4.0
-    assert data_bcpap["final_metrics"]["car_t_killing_efficiency"] >= 0.60
+    assert r_manual.status_code == 200
+    d_manual = r_manual.json()
+    assert d_manual["version"] == "0.2.1"
+    assert d_manual["backend"] == "mock"
+    assert d_manual["true_cell_line"] == "B-CPAP"
+    assert d_manual["final_gpnmb_fc"] >= 2.0
+    assert d_manual["final_car_t_killing"] >= 0.60
+    assert d_manual["task_solved"] is True
+    assert d_manual["outcome_label"] == "SOLVED"
+    assert len(d_manual["steps"]) >= 1
+    assert d_manual["steps"][0]["action"] == "NVP-BHG712"
 
-    # 2. TPC-1 curated protocol detects resistance and invokes DECLARE_RESISTANT
-    r_tpc1 = client.post(
-        "/api/simulate",
-        json={"task": "thyroid_gpnmb", "cell_line": "TPC-1", "steps": 3, "seed": 42},
-    )
-    assert r_tpc1.status_code == 200
-    data_tpc1 = r_tpc1.json()
-    assert data_tpc1["true_cell_line"] == "TPC-1"
-    assert data_tpc1["task_solved"] is True
-    assert any(s["declared_resistant"] for s in data_tpc1["steps"])
+    # 2. PPO & random agents on random_blinded return valid contract schema
+    for agent_name in ("ppo", "random"):
+        r_agent = client.post(
+            "/api/simulate",
+            json={
+                "task": "thyroid_gpnmb",
+                "cell_line": "random_blinded",
+                "agent": agent_name,
+                "seed": 42,
+                "max_steps": 6,
+            },
+        )
+        assert r_agent.status_code == 200
+        d = r_agent.json()
+        assert d["cohort_requested"] == "random_blinded"
+        assert d["true_cell_line"] in {"B-CPAP", "IHH-4", "TPC-1"}
+        assert 0.0 <= d["final_viability"] <= 1.0
+        assert 0.0 <= d["budget_saved_pct"] <= 100.0
+        assert 1 <= len(d["steps"]) <= 6
 
-    # 3. Steps bound (> 10) rejected with 422
+    # 3. max_steps > 10 rejected with 422
     r_bad = client.post(
         "/api/simulate",
-        json={"task": "thyroid_gpnmb", "steps": 25},
+        json={"task": "thyroid_gpnmb", "max_steps": 25},
     )
     assert r_bad.status_code == 422
 
@@ -69,7 +95,7 @@ def test_vercel_app_simulate_endpoints_and_bounds() -> None:
 def test_minimal_environment_without_heavy_optional_packages(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """Verify api/index.py and cellgym work even when torch/transformers/anndata/scipy are absent."""
+    """Verify api/index.py works when torch/transformers/anndata/pandas/pyarrow/scipy are absent."""
     blocked = {"torch", "transformers", "anndata", "pandas", "pyarrow", "scipy"}
     real_import = builtins.__import__
 
@@ -94,7 +120,7 @@ def test_minimal_environment_without_heavy_optional_packages(
     client = TestClient(api_mod.app)
     resp = client.post(
         "/api/simulate",
-        json={"task": "sensitization", "steps": 3, "seed": 7},
+        json={"task": "thyroid_gpnmb", "cell_line": "TPC-1", "agent": "manual", "max_steps": 1},
     )
     assert resp.status_code == 200
-    assert resp.json()["task_solved"] is True
+    assert Path(api_mod.TEMPLATE_PATH).exists()

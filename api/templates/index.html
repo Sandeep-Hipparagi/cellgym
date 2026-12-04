@@ -1,0 +1,229 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>cellgym — CellGemma RL Virtual Lab</title>
+  <style>
+    :root{--bg:#FAFAFA;--surface:#FFFFFF;--ink:#0A0A0A;--ink-muted:#52525B;--accent:#FF5500;--accent-hover:#E04B00;--border:#E4E4E7;--border-strong:#0A0A0A;--mono:ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,monospace;--sans:-apple-system,BlinkMacSystemFont,"Inter","Segoe UI",Roboto,sans-serif;}
+    *{box-sizing:border-box;margin:0;padding:0;}
+    body{background:var(--bg);color:var(--ink);font-family:var(--sans);line-height:1.45;-webkit-font-smoothing:antialiased;}
+    header{position:sticky;top:0;z-index:20;display:flex;justify-content:space-between;align-items:center;padding:14px 28px;background:rgba(250,250,250,0.86);backdrop-filter:blur(12px);border-bottom:1px solid var(--border);}
+    .brand{display:flex;align-items:baseline;gap:10px;}
+    .brand h1{font-size:16px;font-weight:700;letter-spacing:-0.02em;}
+    .brand .dot{color:var(--accent);}
+    .badge{font-family:var(--mono);font-size:11px;padding:2px 8px;border:1px solid var(--border);border-radius:999px;color:var(--ink-muted);background:var(--surface);}
+    .nav-links{display:flex;gap:18px;font-size:13px;}
+    .nav-links a{color:var(--ink-muted);text-decoration:none;font-weight:500;}
+    .nav-links a:hover{color:var(--ink);}
+    main{max-width:1280px;margin:0 auto;padding:24px 28px 48px;display:grid;grid-template-columns:320px 1fr;gap:24px;align-items:start;}
+    @media(max-width:900px){main{grid-template-columns:1fr;}}
+    .panel{background:var(--surface);border:1px solid var(--border);border-radius:10px;padding:20px;}
+    .panel-title{font-size:11px;font-family:var(--mono);text-transform:uppercase;letter-spacing:0.08em;color:var(--ink-muted);margin-bottom:14px;display:flex;justify-content:space-between;align-items:center;}
+    .field{margin-bottom:16px;}
+    label{display:block;font-size:12px;font-weight:600;margin-bottom:6px;}
+    select,input[type="number"]{width:100%;padding:9px 11px;border:1px solid var(--border);border-radius:6px;background:var(--bg);color:var(--ink);font-family:var(--mono);font-size:13px;outline:none;}
+    select:focus,input:focus{border-color:var(--ink);}
+    .segmented{display:grid;grid-template-columns:repeat(2,1fr);gap:6px;}
+    .seg-btn{padding:8px 6px;font-family:var(--mono);font-size:12px;border:1px solid var(--border);border-radius:6px;background:var(--bg);color:var(--ink);cursor:pointer;transition:all 0.12s ease;}
+    .seg-btn:hover{border-color:var(--ink);}
+    .seg-btn.active{background:var(--ink);color:var(--bg);border-color:var(--ink);}
+    .row-2{display:grid;grid-template-columns:1fr 1fr;gap:10px;}
+    .manual-box{display:none;padding-top:12px;margin-top:12px;border-top:1px dashed var(--border);}
+    .manual-box.visible{display:block;}
+    .cta{width:100%;padding:12px 16px;background:var(--accent);color:#FFFFFF;border:none;border-radius:6px;font-size:13px;font-weight:600;letter-spacing:0.01em;cursor:pointer;transition:background 0.12s ease;}
+    .cta:hover{background:var(--accent-hover);}
+    .cta:disabled{opacity:0.55;cursor:wait;}
+    .footnote{margin-top:12px;font-size:11px;color:var(--ink-muted);line-height:1.5;}
+    .workspace{display:flex;flex-direction:column;gap:18px;}
+    .kpi-strip{background:var(--ink);color:var(--bg);border-radius:10px;padding:18px 22px;display:grid;grid-template-columns:repeat(5,1fr);gap:14px;align-items:center;}
+    @media(max-width:720px){.kpi-strip{grid-template-columns:repeat(2,1fr);}}
+    .kpi-label{font-family:var(--mono);font-size:10px;text-transform:uppercase;letter-spacing:0.08em;color:#A1A1AA;margin-bottom:4px;}
+    .kpi-val{font-family:var(--mono);font-size:20px;font-weight:600;font-variant-numeric:tabular-nums;}
+    .kpi-val.accent{color:var(--accent);}
+    .status-pill{display:inline-block;font-family:var(--mono);font-size:11px;font-weight:600;padding:5px 10px;border-radius:999px;border:1px solid var(--accent);color:var(--accent);text-align:center;}
+    .status-pill.solved{background:var(--accent);color:#FFFFFF;}
+    .chart-wrap{width:100%;height:220px;position:relative;}
+    svg.chart{width:100%;height:100%;overflow:visible;}
+    .legend{display:flex;gap:16px;font-family:var(--mono);font-size:11px;color:var(--ink-muted);}
+    .legend span{display:inline-flex;align-items:center;gap:6px;}
+    .swatch{width:10px;height:3px;display:inline-block;}
+    .table-wrap{overflow-x:auto;}
+    table{width:100%;border-collapse:collapse;font-family:var(--mono);font-size:12px;font-variant-numeric:tabular-nums;}
+    th{text-align:left;font-size:10px;text-transform:uppercase;letter-spacing:0.06em;color:var(--ink-muted);padding:8px 10px;border-bottom:1px solid var(--border-strong);}
+    td{padding:9px 10px;border-bottom:1px solid var(--border);}
+    tr:last-child td{border-bottom:none;}
+    .ghost-btn{font-family:var(--mono);font-size:11px;padding:4px 10px;border:1px solid var(--border);border-radius:5px;background:var(--bg);color:var(--ink);cursor:pointer;}
+    .ghost-btn:hover{border-color:var(--ink);}
+  </style>
+</head>
+<body>
+  <header>
+    <div class="brand">
+      <h1>cellgym<span class="dot">.</span></h1>
+      <span class="badge" id="backendBadge">v0.2.1 · mock</span>
+    </div>
+    <nav class="nav-links">
+      <a href="/api/health" target="_blank">/api/health</a>
+      <a href="https://github.com/Sandeep-Hipparagi/cellgym" target="_blank">GitHub</a>
+      <a href="https://huggingface.co/Sandeep4235/cellgemma-e4b-GGUF" target="_blank">GGUF Weights</a>
+    </nav>
+  </header>
+  <main>
+    <section class="panel">
+      <div class="panel-title"><span>Experiment Config</span><span>thyroid_gpnmb</span></div>
+      <div class="field">
+        <label>Cell Line Cohort</label>
+        <div class="segmented" id="cohortGroup">
+          <button type="button" class="seg-btn active" data-val="random_blinded">random_blinded</button>
+          <button type="button" class="seg-btn" data-val="B-CPAP">B-CPAP</button>
+          <button type="button" class="seg-btn" data-val="IHH-4">IHH-4</button>
+          <button type="button" class="seg-btn" data-val="TPC-1">TPC-1</button>
+        </div>
+      </div>
+      <div class="field">
+        <label for="agentSelect">Policy / Controller</label>
+        <select id="agentSelect">
+          <option value="ppo">BaselinePPOAgent (Active POMDP)</option>
+          <option value="random">RandomAgent (Masked Baseline)</option>
+          <option value="manual">Manual Single-Protocol Probe</option>
+        </select>
+      </div>
+      <div class="manual-box" id="manualBox">
+        <div class="field">
+          <label for="compoundSelect">Intervention</label>
+          <select id="compoundSelect">
+            <option value="NVP-BHG712">NVP-BHG712 (Pan-line +)</option>
+            <option value="Marimastat">Marimastat (B-CPAP +)</option>
+            <option value="DMH-1">DMH-1 (B-CPAP +)</option>
+            <option value="Tesaglitazar">Tesaglitazar (Negative Ctrl)</option>
+            <option value="TGX-221">TGX-221 (Negative Ctrl)</option>
+            <option value="DECLARE_RESISTANT">DECLARE_RESISTANT</option>
+          </select>
+        </div>
+        <div class="row-2">
+          <div class="field">
+            <label for="dosageSelect">Dosage</label>
+            <select id="dosageSelect">
+              <option value="0.1">0.1 uM</option>
+              <option value="1.0" selected>1.0 uM</option>
+              <option value="5.0">5.0 uM</option>
+              <option value="10.0">10.0 uM</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="assaySelect">Assay Readout</label>
+            <select id="assaySelect">
+              <option value="VIABILITY_ONLY">Viability Only</option>
+              <option value="TARGETED_PANEL_50" selected>50-Gene Panel</option>
+              <option value="BULK_RNA_SEQ">Bulk RNA-seq</option>
+              <option value="FULL_SCRNA_SEQ">Full scRNA-seq</option>
+            </select>
+          </div>
+        </div>
+      </div>
+      <div class="row-2">
+        <div class="field"><label for="seedInput">Seed</label><input id="seedInput" type="number" value="42" min="0" max="99999" /></div>
+        <div class="field"><label for="stepsInput">Max Steps</label><input id="stepsInput" type="number" value="6" min="1" max="10" /></div>
+      </div>
+      <button class="cta" id="runBtn">Run Virtual Lab Rollout</button>
+      <p class="footnote">In <strong>random_blinded</strong> mode, the agent must spend budget on assays to disambiguate <code>B-CPAP</code>, <code>IHH-4</code>, and <code>TPC-1</code> before committing to a compound or declaring resistance.</p>
+    </section>
+    <section class="workspace">
+      <div class="kpi-strip">
+        <div><div class="kpi-label">GPNMB Fold-Change</div><div class="kpi-val accent" id="kpiGpnmb">—</div></div>
+        <div><div class="kpi-label">CAR T Killing</div><div class="kpi-val" id="kpiKilling">—</div></div>
+        <div><div class="kpi-label">Cell Viability</div><div class="kpi-val" id="kpiViability">—</div></div>
+        <div><div class="kpi-label">Budget Saved</div><div class="kpi-val" id="kpiBudget">—</div></div>
+        <div><div class="kpi-label" id="kpiTrueLine">Outcome</div><span class="status-pill" id="kpiStatus">READY</span></div>
+      </div>
+      <div class="panel">
+        <div class="panel-title">
+          <span>Perturbation Trajectory</span>
+          <div class="legend">
+            <span><i class="swatch" style="background:#FF5500"></i>GPNMB FC (norm)</span>
+            <span><i class="swatch" style="background:#0A0A0A"></i>CAR T Killing</span>
+            <span><i class="swatch" style="border-top:1px dashed #71717A;height:0"></i>0.60 Threshold</span>
+          </div>
+        </div>
+        <div class="chart-wrap"><svg class="chart" id="trajChart" viewBox="0 0 640 200" preserveAspectRatio="none"></svg></div>
+      </div>
+      <div class="panel">
+        <div class="panel-title"><span>Step-by-Step Wet-Lab Trace</span><button class="ghost-btn" id="copyJsonBtn">Copy JSON</button></div>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Step</th><th>Intervention</th><th>Dose</th><th>Assay</th><th>GPNMB FC</th><th>CAR T</th><th>Viability</th><th>Uncertainty</th><th>Reward</th></tr></thead>
+            <tbody id="traceBody"><tr><td colspan="9" style="color:#71717A;padding:18px 10px;">Click <strong>Run Virtual Lab Rollout</strong> to execute a rollout against <code>POST /api/simulate</code>.</td></tr></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+  </main>
+  <script>
+const $=id=>document.getElementById(id);
+let selectedCohort="random_blinded",lastPayload=null;
+document.querySelectorAll("#cohortGroup .seg-btn").forEach(btn=>{
+btn.addEventListener("click",()=>{
+document.querySelectorAll("#cohortGroup .seg-btn").forEach(b=>b.classList.remove("active"));
+btn.classList.add("active");selectedCohort=btn.dataset.val;
+});
+});
+const agentSelect=$("agentSelect"),manualBox=$("manualBox");
+agentSelect.addEventListener("change",()=>manualBox.classList.toggle("visible",agentSelect.value==="manual"));
+async function loadHealth(){
+try{const r=await fetch("/api/health");if(!r.ok)return;const d=await r.json();$("backendBadge").textContent=`v${d.version||"0.2.1"} · ${d.backend||"mock"}`;}catch(_){}
+}
+function renderChart(steps){
+const svg=$("trajChart"),W=640,H=190,padL=32,padR=16,padT=14,padB=24,plotW=W-padL-padR,plotH=H-padT-padB;
+if(!steps||!steps.length){svg.innerHTML="";return;}
+const maxFc=Math.max(8,...steps.map(s=>Number(s.gpnmb_fc||1)));
+const xAt=i=>steps.length===1?padL+plotW/2:padL+(i/(steps.length-1))*plotW;
+const yKill=v=>padT+(1-Math.max(0,Math.min(1,v)))*plotH;
+const yFc=v=>padT+(1-Math.max(0,Math.min(1,v/maxFc)))*plotH;
+const threshY=yKill(0.6);
+const fcPts=steps.map((s,i)=>`${xAt(i)},${yFc(s.gpnmb_fc)}`).join(" ");
+const killPts=steps.map((s,i)=>`${xAt(i)},${yKill(s.car_t_killing)}`).join(" ");
+let html=`<line x1="${padL}" y1="${padT+plotH}" x2="${W-padR}" y2="${padT+plotH}" stroke="#E4E4E7" />
+<line x1="${padL}" y1="${threshY}" x2="${W-padR}" y2="${threshY}" stroke="#71717A" stroke-dasharray="4 4" />
+<text x="4" y="${threshY+3}" font-size="10" fill="#71717A" font-family="monospace">0.60</text>
+<polyline fill="none" stroke="#FF5500" stroke-width="2.5" points="${fcPts}" />
+<polyline fill="none" stroke="#0A0A0A" stroke-width="2" points="${killPts}" />`;
+steps.forEach((s,i)=>{
+const x=xAt(i);
+html+=`<circle cx="${x}" cy="${yFc(s.gpnmb_fc)}" r="3.5" fill="#FF5500" /><circle cx="${x}" cy="${yKill(s.car_t_killing)}" r="3.5" fill="#0A0A0A" /><text x="${x}" y="${H-6}" text-anchor="middle" font-size="10" fill="#71717A" font-family="monospace">S${s.step}</text>`;
+});
+svg.innerHTML=html;
+}
+function renderResult(data){
+lastPayload=data;
+$("kpiGpnmb").textContent=`${Number(data.final_gpnmb_fc).toFixed(2)}x`;
+$("kpiKilling").textContent=Number(data.final_car_t_killing).toFixed(3);
+$("kpiViability").textContent=Number(data.final_viability).toFixed(2);
+$("kpiBudget").textContent=`${Number(data.budget_saved_pct).toFixed(1)}%`;
+$("kpiTrueLine").textContent=`True Line: ${data.true_cell_line}`;
+const pill=$("kpiStatus");
+pill.textContent=data.outcome_label||(data.task_solved?"SOLVED":"UNSOLVED");
+pill.classList.toggle("solved",Boolean(data.task_solved));
+renderChart(data.steps||[]);
+$("traceBody").innerHTML=(data.steps||[]).map(s=>`<tr><td>${s.step}</td><td><strong>${s.action}</strong></td><td>${s.dosage}</td><td>${s.assay}</td><td style="color:#FF5500;font-weight:600">${Number(s.gpnmb_fc).toFixed(2)}x</td><td>${Number(s.car_t_killing).toFixed(3)}</td><td>${Number(s.viability).toFixed(2)}</td><td>${Number(s.uncertainty).toFixed(2)}</td><td>${Number(s.reward)>=0?"+":""}${Number(s.reward).toFixed(2)}</td></tr>`).join("");
+}
+$("runBtn").addEventListener("click",async()=>{
+const btn=$("runBtn");btn.disabled=true;btn.textContent="Running Simulation...";
+const payload={task:"thyroid_gpnmb",cell_line:selectedCohort,agent:agentSelect.value,seed:Number($("seedInput").value||42),max_steps:Number($("stepsInput").value||6)};
+if(agentSelect.value==="manual")payload.manual_action={compound:$("compoundSelect").value,dosage:Number($("dosageSelect").value),assay:$("assaySelect").value};
+try{
+const res=await fetch("/api/simulate",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(payload)});
+if(!res.ok)throw new Error(`HTTP ${res.status}`);
+renderResult(await res.json());
+}catch(err){$("traceBody").innerHTML=`<tr><td colspan="9" style="color:#FF5500;">Error: ${err.message}</td></tr>`;}
+finally{btn.disabled=false;btn.textContent="Run Virtual Lab Rollout";}
+});
+$("copyJsonBtn").addEventListener("click",async()=>{
+if(!lastPayload)return;
+await navigator.clipboard.writeText(JSON.stringify(lastPayload,null,2));
+const btn=$("copyJsonBtn");btn.textContent="Copied";setTimeout(()=>{btn.textContent="Copy JSON";},1200);
+});
+loadHealth();
+  </script>
+</body>
+</html>
