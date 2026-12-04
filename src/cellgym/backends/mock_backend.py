@@ -261,14 +261,11 @@ _THYROID_BENCHMARK_PRIORS: dict[str, dict[str, dict[str, float]]] = {
             "MYC": -0.9,
         },
         "ihh-4": {
-            "GPNMB": 0.25,
-            "HLA-A": 0.20,
-            "B2M": 0.15,
+            "HLA-A": 0.25,
             "ENSG_PC_00105": 0.6,
         },
         "tpc-1": {
-            "GPNMB": 0.20,
-            "BCL2": 0.30,
+            "BCL2": 0.45,
             "ENSG_PC_00106": 0.6,
         },
     },
@@ -282,13 +279,11 @@ _THYROID_BENCHMARK_PRIORS: dict[str, dict[str, dict[str, float]]] = {
             "MYC": -0.8,
         },
         "ihh-4": {
-            "GPNMB": 0.20,
-            "HLA-A": 0.15,
+            "HLA-A": 0.25,
             "ENSG_PC_00107": 0.55,
         },
         "tpc-1": {
-            "GPNMB": 0.18,
-            "BCL2": 0.25,
+            "BCL2": 0.40,
             "ENSG_PC_00108": 0.55,
         },
     },
