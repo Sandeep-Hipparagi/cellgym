@@ -21,6 +21,8 @@
     .nav-links{display:flex;gap:18px;font-size:13px;}
     .nav-links a{color:var(--ink-muted);text-decoration:none;font-weight:500;}
     .nav-links a:hover{color:var(--ink);}
+    .api-health-dot{display:inline-block;width:8px;height:8px;margin-right:6px;border-radius:50%;background:#DC2626;vertical-align:middle;}
+    .api-health-dot.ok{background:#16A34A;}
     [hidden]{display:none !important;}
     main{max-width:1280px;margin:0 auto;padding:24px 28px 48px;display:grid;grid-template-columns:320px 1fr;gap:24px;align-items:start;}
     .studio-shell{max-width:1280px;margin:0 auto;padding:24px 28px 48px;display:flex;flex-direction:column;gap:14px;}
@@ -81,12 +83,12 @@
 </head>
 <body>
 <header>
-  <div class="brand"><h1>cellgym<span class="dot">.</span></h1><span class="badge" id="backendBadge">v0.2.2 · mock</span></div>
+  <div class="brand"><h1>cellgym<span class="dot">.</span></h1><span class="badge" id="backendBadge">v0.2.2</span></div>
   <div class="mode-tabs" role="tablist" aria-label="Workspace mode">
     <button type="button" class="mode-tab" id="tabLab" role="tab" aria-selected="true" aria-controls="panelLab" tabindex="0">RL Virtual Lab</button>
     <button type="button" class="mode-tab" id="tabStudio" role="tab" aria-selected="false" aria-controls="panelStudio" tabindex="-1">Live CellGemma Studio</button>
   </div>
-  <nav class="nav-links"><a href="/api/health" target="_blank" rel="noopener noreferrer">/api/health</a><a href="https://github.com/Sandeep-Hipparagi/cellgym" target="_blank" rel="noopener noreferrer">GitHub</a><a href="https://huggingface.co/Sandeep4235/cellgemma-e4b-GGUF" target="_blank" rel="noopener noreferrer">GGUF Weights</a></nav>
+  <nav class="nav-links"><a id="apiHealthLink" href="/api/health" target="_blank" rel="noopener noreferrer" aria-label="API health: unavailable"><span id="apiHealthDot" class="api-health-dot" aria-hidden="true"></span>api-health</a><a href="https://github.com/Sandeep-Hipparagi/cellgym" target="_blank" rel="noopener noreferrer">GitHub</a><a href="https://huggingface.co/Sandeep4235/cellgemma-e4b-GGUF" target="_blank" rel="noopener noreferrer">GGUF Weights</a></nav>
 </header>
 
 <section id="panelLab" role="tabpanel" aria-labelledby="tabLab">
@@ -109,7 +111,7 @@
     <section class="workspace">
       <div class="kpi-strip">
         <div><div class="kpi-label">GPNMB Fold-Change</div><div class="kpi-val accent" id="kpiGpnmb">—</div></div>
-        <div><div class="kpi-label">CAR T Killing</div><div class="kpi-val" id="kpiKilling">—</div></div>
+        <div><div class="kpi-label">CAR-T Killing</div><div class="kpi-val" id="kpiKilling">—</div></div>
         <div><div class="kpi-label">Cell Viability</div><div class="kpi-val" id="kpiViability">—</div></div>
         <div><div class="kpi-label">Budget Saved</div><div class="kpi-val" id="kpiBudget">—</div></div>
         <div><div class="kpi-label" id="kpiTrueLine">Outcome</div><span class="status-pill" id="kpiStatus">READY</span></div>
@@ -219,12 +221,20 @@ function syncManual(){
 agentSelect.addEventListener("change",syncManual);compoundSelect.addEventListener("change",syncManual);syncManual();
 async function loadHealth(){
   try{
-    const r=await fetch("/api/health");if(!r.ok)return;const d=await r.json();
+    const r=await fetch("/api/health",{cache:"no-store"});
+    if(!r.ok)throw new Error(`Health check failed with status ${r.status}`);
+    const d=await r.json(),status=d.status||"unavailable",isHealthy=status==="ok";
+    $("apiHealthDot").classList.toggle("ok",isHealthy);
+    $("apiHealthLink").setAttribute("aria-label",`API health: ${status}`);
     $("backendBadge").textContent=`v${d.version||"0.2.2"} · ${d.backend||"mock"}${d.backend_degraded?" (degraded)":""}`;
     const validSpace=safeHttpsUrl(d.space_url);
     if(validSpace){spaceUrl=validSpace;studioFullscreenLink.href=validSpace;}
-  }catch(_){}
+  }catch(_){
+    $("apiHealthDot").classList.remove("ok");
+    $("apiHealthLink").setAttribute("aria-label","API health: unavailable");
+  }
 }
+setInterval(loadHealth,30000);
 function svgEl(t,a,txt){
   const e=document.createElementNS("http://www.w3.org/2000/svg",t);
   for(const[k,v]of Object.entries(a))e.setAttribute(k,String(v));

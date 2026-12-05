@@ -29,6 +29,9 @@ def test_vercel_editorial_ui_and_health() -> None:
     assert "Live CellGemma Studio" in res_html.text
     assert 'role="tablist"' in res_html.text
     assert 'href="https://sandeep4235-cellgemma.hf.space"' in res_html.text
+    assert 'id="apiHealthDot" class="api-health-dot"' in res_html.text
+    assert ".api-health-dot.ok{background:#16A34A;}" in res_html.text
+    assert 'd.status==="ok"' in res_html.text
     assert "<iframe" not in res_html.text.lower()
     assert "<gradio-app" not in res_html.text.lower()
 
