@@ -4,120 +4,284 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>cellgym — CellGemma RL Virtual Lab</title>
-  <style>:root{--bg:#FAFAFA;--surface:#FFFFFF;--ink:#0A0A0A;--ink-muted:#52525B;--accent:#FF5500;--accent-hover:#E04B00;--border:#E4E4E7;--border-strong:#0A0A0A;--mono:ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,monospace;--sans:-apple-system,BlinkMacSystemFont,"Inter","Segoe UI",Roboto,sans-serif;}*{box-sizing:border-box;margin:0;padding:0;}body{background:var(--bg);color:var(--ink);font-family:var(--sans);line-height:1.45;-webkit-font-smoothing:antialiased;}header{position:sticky;top:0;z-index:20;display:flex;justify-content:space-between;align-items:center;padding:14px 28px;background:rgba(250,250,250,0.86);backdrop-filter:blur(12px);border-bottom:1px solid var(--border);}.brand{display:flex;align-items:baseline;gap:10px;}.brand h1{font-size:16px;font-weight:700;letter-spacing:-0.02em;}.brand .dot{color:var(--accent);}.badge{font-family:var(--mono);font-size:11px;padding:2px 8px;border:1px solid var(--border);border-radius:999px;color:var(--ink-muted);background:var(--surface);}.nav-links{display:flex;gap:18px;font-size:13px;}.nav-links a{color:var(--ink-muted);text-decoration:none;font-weight:500;}.nav-links a:hover{color:var(--ink);}main{max-width:1280px;margin:0 auto;padding:24px 28px 48px;display:grid;grid-template-columns:320px 1fr;gap:24px;align-items:start;}@media(max-width:900px){main{grid-template-columns:1fr;}}.panel{background:var(--surface);border:1px solid var(--border);border-radius:10px;padding:20px;}.panel-title{font-size:11px;font-family:var(--mono);text-transform:uppercase;letter-spacing:0.08em;color:var(--ink-muted);margin-bottom:14px;display:flex;justify-content:space-between;align-items:center;}.field{margin-bottom:16px;}label{display:block;font-size:12px;font-weight:600;margin-bottom:6px;}select,input[type="number"]{width:100%;padding:9px 11px;border:1px solid var(--border);border-radius:6px;background:var(--bg);color:var(--ink);font-family:var(--mono);font-size:13px;outline:none;}select:focus,input:focus{border-color:var(--ink);}select:disabled{opacity:0.5;cursor:not-allowed;}.segmented{display:grid;grid-template-columns:repeat(2,1fr);gap:6px;}.seg-btn{padding:8px 6px;font-family:var(--mono);font-size:12px;border:1px solid var(--border);border-radius:6px;background:var(--bg);color:var(--ink);cursor:pointer;transition:all 0.12s ease;}.seg-btn:hover{border-color:var(--ink);}.seg-btn.active{background:var(--ink);color:var(--bg);border-color:var(--ink);}.row-2{display:grid;grid-template-columns:1fr 1fr;gap:10px;}.manual-box{display:none;padding-top:12px;margin-top:12px;border-top:1px dashed var(--border);}.manual-box.visible{display:block;}.cta{width:100%;padding:12px 16px;background:var(--accent);color:#FFFFFF;border:none;border-radius:6px;font-size:13px;font-weight:600;letter-spacing:0.01em;cursor:pointer;transition:background 0.12s ease;}.cta:hover{background:var(--accent-hover);}.cta:disabled{opacity:0.55;cursor:wait;}.footnote{margin-top:12px;font-size:11px;color:var(--ink-muted);line-height:1.5;}.workspace{display:flex;flex-direction:column;gap:18px;}.kpi-strip{background:var(--ink);color:var(--bg);border-radius:10px;padding:18px 22px;display:grid;grid-template-columns:repeat(5,1fr);gap:14px;align-items:center;}@media(max-width:720px){.kpi-strip{grid-template-columns:repeat(2,1fr);}}.kpi-label{font-family:var(--mono);font-size:10px;text-transform:uppercase;letter-spacing:0.08em;color:#A1A1AA;margin-bottom:4px;}.kpi-val{font-family:var(--mono);font-size:20px;font-weight:600;font-variant-numeric:tabular-nums;}.kpi-val.accent{color:var(--accent);}.status-pill{display:inline-block;font-family:var(--mono);font-size:11px;font-weight:600;padding:5px 10px;border-radius:999px;border:1px solid var(--accent);color:var(--accent);text-align:center;}.status-pill.solved{background:var(--accent);color:#FFFFFF;}.chart-wrap{width:100%;height:220px;position:relative;}svg.chart{width:100%;height:100%;overflow:visible;}.legend{display:flex;gap:16px;font-family:var(--mono);font-size:11px;color:var(--ink-muted);}.legend span{display:inline-flex;align-items:center;gap:6px;}.swatch{width:10px;height:3px;display:inline-block;}.table-wrap{overflow-x:auto;}table{width:100%;border-collapse:collapse;font-family:var(--mono);font-size:12px;font-variant-numeric:tabular-nums;}th{text-align:left;font-size:10px;text-transform:uppercase;letter-spacing:0.06em;color:var(--ink-muted);padding:8px 10px;border-bottom:1px solid var(--border-strong);}td{padding:9px 10px;border-bottom:1px solid var(--border);}tr:last-child td{border-bottom:none;}.ghost-btn{font-family:var(--mono);font-size:11px;padding:4px 10px;border:1px solid var(--border);border-radius:5px;background:var(--bg);color:var(--ink);cursor:pointer;}.ghost-btn:hover{border-color:var(--ink);}</style>
+  <style>
+    :root{--bg:#FAFAFA;--surface:#FFFFFF;--ink:#0A0A0A;--ink-muted:#52525B;--accent:#FF5500;--accent-hover:#E04B00;--border:#E4E4E7;--border-strong:#0A0A0A;--mono:ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,monospace;--sans:-apple-system,BlinkMacSystemFont,"Inter","Segoe UI",Roboto,sans-serif;}
+    *{box-sizing:border-box;margin:0;padding:0;}
+    body{background:var(--bg);color:var(--ink);font-family:var(--sans);line-height:1.45;-webkit-font-smoothing:antialiased;}
+    header{position:sticky;top:0;z-index:20;display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:12px;padding:12px 28px;background:rgba(250,250,250,0.88);backdrop-filter:blur(12px);border-bottom:1px solid var(--border);}
+    .brand{display:flex;align-items:baseline;gap:10px;}
+    .brand h1{font-size:16px;font-weight:700;letter-spacing:-0.02em;}
+    .brand .dot{color:var(--accent);}
+    .badge{font-family:var(--mono);font-size:11px;padding:2px 8px;border:1px solid var(--border);border-radius:999px;color:var(--ink-muted);background:var(--surface);}
+    .mode-tabs{display:inline-flex;gap:4px;padding:3px;border:1px solid var(--border);border-radius:8px;background:var(--surface);}
+    .mode-tab{padding:6px 12px;border:none;border-radius:6px;background:transparent;color:var(--ink-muted);font-family:var(--mono);font-size:12px;font-weight:600;cursor:pointer;transition:all 0.12s ease;}
+    .mode-tab:hover{color:var(--ink);}
+    .mode-tab[aria-selected="true"]{background:var(--ink);color:var(--bg);}
+    .mode-tab:focus-visible,select:focus-visible,input:focus-visible,button:focus-visible,a:focus-visible{outline:2px solid var(--accent);outline-offset:2px;}
+    .nav-links{display:flex;gap:18px;font-size:13px;}
+    .nav-links a{color:var(--ink-muted);text-decoration:none;font-weight:500;}
+    .nav-links a:hover{color:var(--ink);}
+    [hidden]{display:none !important;}
+    main{max-width:1280px;margin:0 auto;padding:24px 28px 48px;display:grid;grid-template-columns:320px 1fr;gap:24px;align-items:start;}
+    .studio-shell{max-width:1280px;margin:0 auto;padding:24px 28px 48px;display:flex;flex-direction:column;gap:14px;}
+    @media(max-width:900px){main{grid-template-columns:1fr;}header{padding:12px 16px;}main,.studio-shell{padding:18px 16px 36px;}}
+    .panel{background:var(--surface);border:1px solid var(--border);border-radius:10px;padding:20px;}
+    .panel-title{font-size:11px;font-family:var(--mono);text-transform:uppercase;letter-spacing:0.08em;color:var(--ink-muted);margin-bottom:14px;display:flex;justify-content:space-between;align-items:center;}
+    .field{margin-bottom:16px;}
+    label{display:block;font-size:12px;font-weight:600;margin-bottom:6px;}
+    select,input[type="number"]{width:100%;padding:9px 11px;border:1px solid var(--border);border-radius:6px;background:var(--bg);color:var(--ink);font-family:var(--mono);font-size:13px;outline:none;}
+    select:focus,input:focus{border-color:var(--ink);}
+    select:disabled{opacity:0.5;cursor:not-allowed;}
+    .segmented{display:grid;grid-template-columns:repeat(2,1fr);gap:6px;}
+    .seg-btn{padding:8px 6px;font-family:var(--mono);font-size:12px;border:1px solid var(--border);border-radius:6px;background:var(--bg);color:var(--ink);cursor:pointer;transition:all 0.12s ease;}
+    .seg-btn:hover{border-color:var(--ink);}
+    .seg-btn.active{background:var(--ink);color:var(--bg);border-color:var(--ink);}
+    .row-2{display:grid;grid-template-columns:1fr 1fr;gap:10px;}
+    .manual-box{display:none;padding-top:12px;margin-top:12px;border-top:1px dashed var(--border);}
+    .manual-box.visible{display:block;}
+    .cta{width:100%;padding:12px 16px;background:var(--accent);color:#FFFFFF;border:none;border-radius:6px;font-size:13px;font-weight:600;letter-spacing:0.01em;cursor:pointer;transition:background 0.12s ease;}
+    .cta:hover{background:var(--accent-hover);}
+    .cta:disabled{opacity:0.55;cursor:wait;}
+    .footnote{margin-top:12px;font-size:11px;color:var(--ink-muted);line-height:1.5;}
+    .workspace{display:flex;flex-direction:column;gap:18px;}
+    .kpi-strip{background:var(--ink);color:var(--bg);border-radius:10px;padding:18px 22px;display:grid;grid-template-columns:repeat(5,1fr);gap:14px;align-items:center;}
+    @media(max-width:720px){.kpi-strip{grid-template-columns:repeat(2,1fr);}}
+    .kpi-label{font-family:var(--mono);font-size:10px;text-transform:uppercase;letter-spacing:0.08em;color:#A1A1AA;margin-bottom:4px;}
+    .kpi-val{font-family:var(--mono);font-size:20px;font-weight:600;font-variant-numeric:tabular-nums;}
+    .kpi-val.accent{color:var(--accent);}
+    .status-pill{display:inline-block;font-family:var(--mono);font-size:11px;font-weight:600;padding:5px 10px;border-radius:999px;border:1px solid var(--accent);color:var(--accent);text-align:center;}
+    .status-pill.solved{background:var(--accent);color:#FFFFFF;}
+    .chart-wrap{width:100%;height:220px;position:relative;}
+    svg.chart{width:100%;height:100%;overflow:visible;}
+    .legend{display:flex;gap:16px;font-family:var(--mono);font-size:11px;color:var(--ink-muted);}
+    .legend span{display:inline-flex;align-items:center;gap:6px;}
+    .swatch{width:10px;height:3px;display:inline-block;}
+    .table-wrap{overflow-x:auto;}
+    table{width:100%;border-collapse:collapse;font-family:var(--mono);font-size:12px;font-variant-numeric:tabular-nums;}
+    th{text-align:left;font-size:10px;text-transform:uppercase;letter-spacing:0.06em;color:var(--ink-muted);padding:8px 10px;border-bottom:1px solid var(--border-strong);}
+    td{padding:9px 10px;border-bottom:1px solid var(--border);}
+    tr:last-child td{border-bottom:none;}
+    .ghost-btn{font-family:var(--mono);font-size:11px;padding:5px 11px;border:1px solid var(--border);border-radius:5px;background:var(--bg);color:var(--ink);cursor:pointer;text-decoration:none;display:inline-flex;align-items:center;gap:5px;white-space:nowrap;transition:all 0.12s ease;}
+    .ghost-btn:hover{border-color:var(--ink);}
+    .ghost-btn.highlight{border-color:var(--accent);background:var(--accent);color:#FFFFFF;}
+    .studio-bar{background:var(--surface);border:1px solid var(--border);border-radius:10px;padding:12px 16px;display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:12px;}
+    .studio-note{display:flex;align-items:center;gap:9px;font-size:12px;color:var(--ink-muted);}
+    .studio-note strong{color:var(--ink);font-family:var(--mono);font-size:11px;}
+    .live-dot{width:8px;height:8px;border-radius:999px;background:var(--accent);flex-shrink:0;}
+    .studio-actions{display:flex;gap:8px;align-items:center;}
+    .studio-frame-wrap{position:relative;width:100%;height:clamp(680px,82vh,960px);background:var(--ink);border:1px solid var(--border);border-radius:10px;overflow:hidden;}
+    .studio-iframe{width:100%;height:100%;border:0;display:block;background:var(--ink);}
+    .studio-overlay{position:absolute;inset:0;display:flex;flex-direction:column;justify-content:center;align-items:center;gap:12px;padding:24px;background:var(--ink);color:#FAFAFA;text-align:center;z-index:2;}
+    .studio-spinner{width:26px;height:26px;border-radius:999px;border:2px solid #27272A;border-top-color:var(--accent);animation:spin 0.8s linear infinite;}
+    .studio-status{font-family:var(--mono);font-size:12px;color:#E4E4E7;max-width:460px;}
+    .studio-sub{font-size:11px;color:#A1A1AA;max-width:440px;}
+    @keyframes spin{to{transform:rotate(360deg);}}
+    @media(max-width:720px){.studio-frame-wrap{height:max(600px,75vh);min-height:600px;}}
+  </style>
 </head>
 <body>
 <header>
-<div class="brand"><h1>cellgym<span class="dot">.</span></h1><span class="badge" id="backendBadge">v0.2.2 · mock</span></div>
-<nav class="nav-links"><a href="/api/health" target="_blank">/api/health</a><a href="https://github.com/Sandeep-Hipparagi/cellgym" target="_blank">GitHub</a><a href="https://huggingface.co/Sandeep4235/cellgemma-e4b-GGUF" target="_blank">GGUF Weights</a></nav>
+  <div class="brand"><h1>cellgym<span class="dot">.</span></h1><span class="badge" id="backendBadge">v0.2.2 · mock</span></div>
+  <div class="mode-tabs" role="tablist" aria-label="Workspace mode">
+    <button type="button" class="mode-tab" id="tabLab" role="tab" aria-selected="true" aria-controls="panelLab" tabindex="0">RL Virtual Lab</button>
+    <button type="button" class="mode-tab" id="tabStudio" role="tab" aria-selected="false" aria-controls="panelStudio" tabindex="-1">Live CellGemma Studio</button>
+  </div>
+  <nav class="nav-links"><a href="/api/health" target="_blank" rel="noopener noreferrer">/api/health</a><a href="https://github.com/Sandeep-Hipparagi/cellgym" target="_blank" rel="noopener noreferrer">GitHub</a><a href="https://huggingface.co/Sandeep4235/cellgemma-e4b-GGUF" target="_blank" rel="noopener noreferrer">GGUF Weights</a></nav>
 </header>
-<main>
-<section class="panel">
-<div class="panel-title"><span>Experiment Config</span><span>thyroid_gpnmb</span></div>
-<div class="field"><label>Cell Line Cohort</label><div class="segmented" id="cohortGroup"><button type="button" class="seg-btn active" data-val="random_blinded">random_blinded</button><button type="button" class="seg-btn" data-val="B-CPAP">B-CPAP</button><button type="button" class="seg-btn" data-val="IHH-4">IHH-4</button><button type="button" class="seg-btn" data-val="TPC-1">TPC-1</button></div></div>
-<div class="field"><label for="agentSelect">Policy / Controller</label><select id="agentSelect"><option value="ppo">BaselinePPOAgent (Active POMDP)</option><option value="random">RandomAgent (Masked Baseline)</option><option value="manual">Manual Single-Protocol Probe</option></select></div>
-<div class="manual-box" id="manualBox">
-<div class="field"><label for="compoundSelect">Intervention</label><select id="compoundSelect"><option value="NVP-BHG712">NVP-BHG712 (Pan-line +)</option><option value="Marimastat">Marimastat (B-CPAP +)</option><option value="DMH-1">DMH-1 (B-CPAP +)</option><option value="Tesaglitazar">Tesaglitazar (Negative Ctrl)</option><option value="TGX-221">TGX-221 (Negative Ctrl)</option><option value="DECLARE_RESISTANT">DECLARE_RESISTANT</option></select></div>
-<div class="row-2">
-<div class="field"><label for="dosageSelect">Dosage</label><select id="dosageSelect"><option value="0.1">0.1 uM</option><option value="1.0" selected>1.0 uM</option><option value="5.0">5.0 uM</option><option value="10.0">10.0 uM</option></select></div>
-<div class="field"><label for="assaySelect">Assay Readout</label><select id="assaySelect"><option value="VIABILITY_ONLY">Viability Only</option><option value="TARGETED_PANEL_50" selected>50-Gene Panel</option><option value="BULK_RNA_SEQ">Bulk RNA-seq</option><option value="FULL_SCRNA_SEQ">Full scRNA-seq</option></select></div>
-</div>
-</div>
-<div class="row-2"><div class="field"><label for="seedInput">Seed</label><input id="seedInput" type="number" value="42" min="0" max="99999" /></div><div class="field"><label for="stepsInput">Max Steps</label><input id="stepsInput" type="number" value="6" min="1" max="10" /></div></div>
-<button class="cta" id="runBtn">Run Virtual Lab Rollout</button>
-<p class="footnote">In <strong>random_blinded</strong> mode, the agent must spend budget on assays to disambiguate <code>B-CPAP</code>, <code>IHH-4</code>, and <code>TPC-1</code> before committing to a compound or declaring resistance.</p>
+
+<section id="panelLab" role="tabpanel" aria-labelledby="tabLab">
+  <main>
+    <section class="panel">
+      <div class="panel-title"><span>Experiment Config</span><span>thyroid_gpnmb</span></div>
+      <div class="field"><label>Cell Line Cohort</label><div class="segmented" id="cohortGroup"><button type="button" class="seg-btn active" data-val="random_blinded">random_blinded</button><button type="button" class="seg-btn" data-val="B-CPAP">B-CPAP</button><button type="button" class="seg-btn" data-val="IHH-4">IHH-4</button><button type="button" class="seg-btn" data-val="TPC-1">TPC-1</button></div></div>
+      <div class="field"><label for="agentSelect">Policy / Controller</label><select id="agentSelect"><option value="ppo">BaselinePPOAgent (Active POMDP)</option><option value="random">RandomAgent (Masked Baseline)</option><option value="manual">Manual Single-Protocol Probe</option></select></div>
+      <div class="manual-box" id="manualBox">
+        <div class="field"><label for="compoundSelect">Intervention</label><select id="compoundSelect"><option value="NVP-BHG712">NVP-BHG712 (Pan-line +)</option><option value="Marimastat">Marimastat (B-CPAP +)</option><option value="DMH-1">DMH-1 (B-CPAP +)</option><option value="Tesaglitazar">Tesaglitazar (Negative Ctrl)</option><option value="TGX-221">TGX-221 (Negative Ctrl)</option><option value="DECLARE_RESISTANT">DECLARE_RESISTANT</option></select></div>
+        <div class="row-2">
+          <div class="field"><label for="dosageSelect">Dosage</label><select id="dosageSelect"><option value="0.1">0.1 uM</option><option value="1.0" selected>1.0 uM</option><option value="5.0">5.0 uM</option><option value="10.0">10.0 uM</option></select></div>
+          <div class="field"><label for="assaySelect">Assay Readout</label><select id="assaySelect"><option value="VIABILITY_ONLY">Viability Only</option><option value="TARGETED_PANEL_50" selected>50-Gene Panel</option><option value="BULK_RNA_SEQ">Bulk RNA-seq</option><option value="FULL_SCRNA_SEQ">Full scRNA-seq</option></select></div>
+        </div>
+      </div>
+      <div class="row-2"><div class="field"><label for="seedInput">Seed</label><input id="seedInput" type="number" value="42" min="0" max="99999" /></div><div class="field"><label for="stepsInput">Max Steps</label><input id="stepsInput" type="number" value="6" min="1" max="10" /></div></div>
+      <button class="cta" id="runBtn">Run Virtual Lab Rollout</button>
+      <p class="footnote">In <strong>random_blinded</strong> mode, the agent must spend budget on assays to disambiguate <code>B-CPAP</code>, <code>IHH-4</code>, and <code>TPC-1</code> before committing to a compound or declaring resistance.</p>
+    </section>
+    <section class="workspace">
+      <div class="kpi-strip">
+        <div><div class="kpi-label">GPNMB Fold-Change</div><div class="kpi-val accent" id="kpiGpnmb">—</div></div>
+        <div><div class="kpi-label">CAR T Killing</div><div class="kpi-val" id="kpiKilling">—</div></div>
+        <div><div class="kpi-label">Cell Viability</div><div class="kpi-val" id="kpiViability">—</div></div>
+        <div><div class="kpi-label">Budget Saved</div><div class="kpi-val" id="kpiBudget">—</div></div>
+        <div><div class="kpi-label" id="kpiTrueLine">Outcome</div><span class="status-pill" id="kpiStatus">READY</span></div>
+      </div>
+      <div class="panel">
+        <div class="panel-title"><span>Perturbation Trajectory</span><div class="legend"><span><i class="swatch" style="background:#FF5500"></i>GPNMB FC (norm)</span><span><i class="swatch" style="background:#0A0A0A"></i>CAR T Killing</span><span><i class="swatch" style="border-top:1px dashed #71717A;height:0"></i>0.60 Threshold</span></div></div>
+        <div class="chart-wrap"><svg class="chart" id="trajChart" viewBox="0 0 640 200" preserveAspectRatio="none"></svg></div>
+      </div>
+      <div class="panel">
+        <div class="panel-title"><span>Step-by-Step Wet-Lab Trace</span><button class="ghost-btn" id="copyJsonBtn">Copy JSON</button></div>
+        <div class="table-wrap"><table><thead><tr><th>Step</th><th>Intervention</th><th>Dose</th><th>Assay</th><th>GPNMB FC</th><th>CAR T</th><th>Viability</th><th>Uncertainty</th><th>Reward</th></tr></thead><tbody id="traceBody"><tr><td colspan="9" style="color:#71717A;padding:18px 10px;">Click <strong>Run Virtual Lab Rollout</strong> to execute a rollout against <code>POST /api/simulate</code>.</td></tr></tbody></table></div>
+      </div>
+    </section>
+  </main>
 </section>
-<section class="workspace">
-<div class="kpi-strip">
-<div><div class="kpi-label">GPNMB Fold-Change</div><div class="kpi-val accent" id="kpiGpnmb">—</div></div>
-<div><div class="kpi-label">CAR T Killing</div><div class="kpi-val" id="kpiKilling">—</div></div>
-<div><div class="kpi-label">Cell Viability</div><div class="kpi-val" id="kpiViability">—</div></div>
-<div><div class="kpi-label">Budget Saved</div><div class="kpi-val" id="kpiBudget">—</div></div>
-<div><div class="kpi-label" id="kpiTrueLine">Outcome</div><span class="status-pill" id="kpiStatus">READY</span></div>
-</div>
-<div class="panel">
-<div class="panel-title"><span>Perturbation Trajectory</span><div class="legend"><span><i class="swatch" style="background:#FF5500"></i>GPNMB FC (norm)</span><span><i class="swatch" style="background:#0A0A0A"></i>CAR T Killing</span><span><i class="swatch" style="border-top:1px dashed #71717A;height:0"></i>0.60 Threshold</span></div></div>
-<div class="chart-wrap"><svg class="chart" id="trajChart" viewBox="0 0 640 200" preserveAspectRatio="none"></svg></div>
-</div>
-<div class="panel">
-<div class="panel-title"><span>Step-by-Step Wet-Lab Trace</span><button class="ghost-btn" id="copyJsonBtn">Copy JSON</button></div>
-<div class="table-wrap"><table><thead><tr><th>Step</th><th>Intervention</th><th>Dose</th><th>Assay</th><th>GPNMB FC</th><th>CAR T</th><th>Viability</th><th>Uncertainty</th><th>Reward</th></tr></thead><tbody id="traceBody"><tr><td colspan="9" style="color:#71717A;padding:18px 10px;">Click <strong>Run Virtual Lab Rollout</strong> to execute a rollout against <code>POST /api/simulate</code>.</td></tr></tbody></table></div>
-</div>
+
+<section id="panelStudio" class="studio-shell" role="tabpanel" aria-labelledby="tabStudio" hidden>
+  <div class="studio-bar">
+    <div class="studio-note"><span class="live-dot" aria-hidden="true"></span><span><strong>ZeroGPU Live</strong> Running <code>google/cellgemma-e4b</code> inference on Hugging Face ZeroGPU (~10–15s per run; may take a few seconds to wake on cold start).</span></div>
+    <div class="studio-actions">
+      <button type="button" class="ghost-btn" id="studioReloadBtn">Reload Studio</button>
+      <a class="ghost-btn" id="studioFullscreenLink" href="https://sandeep4235-cellgemma.hf.space" target="_blank" rel="noopener noreferrer">Open Fullscreen ↗</a>
+    </div>
+  </div>
+  <div class="studio-frame-wrap" id="studioFrameWrap">
+    <div class="studio-overlay" id="studioOverlay">
+      <div class="studio-spinner" aria-hidden="true"></div>
+      <div class="studio-status" id="studioStatus">Connecting to CellGemma E4B on Hugging Face ZeroGPU…</div>
+      <div class="studio-sub">Untreated cell → Gemma 4 E4B + Residual Decoder → Top 45 UP / 45 DOWN genes</div>
+    </div>
+  </div>
 </section>
-</main>
-  <script>
+
+<script>
 const $=id=>document.getElementById(id);
-let selectedCohort="random_blinded",lastPayload=null;
+const DEFAULT_SPACE_URL="https://sandeep4235-cellgemma.hf.space";
+let selectedCohort="random_blinded",lastPayload=null,spaceUrl=DEFAULT_SPACE_URL,studioFrame=null,studioTimer=null;
+function safeHttpsUrl(u){
+  try{const p=new URL(String(u||""));return p.protocol==="https:"?p.href.replace(/\/+$/,""):null;}catch(_){return null;}
+}
+const tabLab=$("tabLab"),tabStudio=$("tabStudio"),panelLab=$("panelLab"),panelStudio=$("panelStudio");
+const studioOverlay=$("studioOverlay"),studioStatus=$("studioStatus"),studioFullscreenLink=$("studioFullscreenLink"),studioFrameWrap=$("studioFrameWrap");
+function startStudioLoading(){
+  clearTimeout(studioTimer);
+  studioOverlay.hidden=false;
+  studioStatus.textContent="Connecting to CellGemma E4B on Hugging Face ZeroGPU…";
+  studioFullscreenLink.classList.remove("highlight");
+  studioTimer=setTimeout(()=>{
+    studioStatus.textContent="ZeroGPU Space may be waking up from cold start — still waiting or use Open Fullscreen ↗.";
+    studioFullscreenLink.classList.add("highlight");
+  },12000);
+}
+function mountStudio(){
+  const target=safeHttpsUrl(spaceUrl)||DEFAULT_SPACE_URL;
+  startStudioLoading();
+  if(!studioFrame){
+    const frame=document.createElement("iframe");
+    frame.title="CellGemma E4B Interactive Single-Cell Perturbation Studio";
+    frame.loading="lazy";
+    frame.referrerPolicy="no-referrer";
+    frame.allow="clipboard-write; fullscreen";
+    frame.className="studio-iframe";
+    frame.addEventListener("load",()=>{
+      clearTimeout(studioTimer);
+      studioOverlay.hidden=true;
+      studioFullscreenLink.classList.remove("highlight");
+    });
+    frame.src=target;
+    studioFrame=frame;
+    studioFrameWrap.appendChild(frame);
+  }
+}
+function switchTab(mode){
+  const isStudio=mode==="studio";
+  tabLab.setAttribute("aria-selected",String(!isStudio));
+  tabStudio.setAttribute("aria-selected",String(isStudio));
+  tabLab.tabIndex=isStudio?-1:0;
+  tabStudio.tabIndex=isStudio?0:-1;
+  panelLab.hidden=isStudio;
+  panelStudio.hidden=!isStudio;
+  if(isStudio&&!studioFrame)mountStudio();
+}
+tabLab.addEventListener("click",()=>switchTab("lab"));
+tabStudio.addEventListener("click",()=>switchTab("studio"));
+[tabLab,tabStudio].forEach(t=>t.addEventListener("keydown",e=>{
+  if(e.key==="ArrowRight"||e.key==="ArrowLeft"){
+    e.preventDefault();
+    const next=t===tabLab?"studio":"lab";
+    switchTab(next);
+    (next==="studio"?tabStudio:tabLab).focus();
+  }
+}));
+$("studioReloadBtn").addEventListener("click",()=>{
+  if(!studioFrame){mountStudio();return;}
+  startStudioLoading();
+  studioFrame.src=safeHttpsUrl(spaceUrl)||DEFAULT_SPACE_URL;
+});
 document.querySelectorAll("#cohortGroup .seg-btn").forEach(b=>b.addEventListener("click",()=>{
-document.querySelectorAll("#cohortGroup .seg-btn").forEach(x=>x.classList.remove("active"));
-b.classList.add("active");selectedCohort=b.dataset.val;
+  document.querySelectorAll("#cohortGroup .seg-btn").forEach(x=>x.classList.remove("active"));
+  b.classList.add("active");selectedCohort=b.dataset.val;
 }));
 const agentSelect=$("agentSelect"),manualBox=$("manualBox"),compoundSelect=$("compoundSelect"),dosageSelect=$("dosageSelect"),assaySelect=$("assaySelect");
 function syncManual(){
-const m=agentSelect.value==="manual",isDeclare=m&&compoundSelect.value==="DECLARE_RESISTANT";
-manualBox.classList.toggle("visible",m);dosageSelect.disabled=isDeclare;assaySelect.disabled=isDeclare;
+  const m=agentSelect.value==="manual",isDeclare=m&&compoundSelect.value==="DECLARE_RESISTANT";
+  manualBox.classList.toggle("visible",m);dosageSelect.disabled=isDeclare;assaySelect.disabled=isDeclare;
 }
 agentSelect.addEventListener("change",syncManual);compoundSelect.addEventListener("change",syncManual);syncManual();
 async function loadHealth(){
-try{const r=await fetch("/api/health");if(!r.ok)return;const d=await r.json();$("backendBadge").textContent=`v${d.version||"0.2.2"} · ${d.backend||"mock"}${d.backend_degraded?" (degraded)":""}`;}catch(_){}
+  try{
+    const r=await fetch("/api/health");if(!r.ok)return;const d=await r.json();
+    $("backendBadge").textContent=`v${d.version||"0.2.2"} · ${d.backend||"mock"}${d.backend_degraded?" (degraded)":""}`;
+    const validSpace=safeHttpsUrl(d.space_url);
+    if(validSpace){spaceUrl=validSpace;studioFullscreenLink.href=validSpace;}
+  }catch(_){}
 }
 function svgEl(t,a,txt){
-const e=document.createElementNS("http://www.w3.org/2000/svg",t);
-for(const[k,v]of Object.entries(a))e.setAttribute(k,String(v));
-if(txt!==undefined)e.textContent=txt;
-return e;
+  const e=document.createElementNS("http://www.w3.org/2000/svg",t);
+  for(const[k,v]of Object.entries(a))e.setAttribute(k,String(v));
+  if(txt!==undefined)e.textContent=txt;
+  return e;
 }
 function renderChart(steps){
-const svg=$("trajChart"),W=640,H=190,pL=32,pR=16,pT=14,pB=24,pW=W-pL-pR,pH=H-pT-pB;
-svg.replaceChildren();if(!steps||!steps.length)return;
-const maxFc=Math.max(8,...steps.map(s=>Number(s.gpnmb_fc||1)));
-const xAt=i=>steps.length===1?pL+pW/2:pL+(i/(steps.length-1))*pW;
-const yK=v=>pT+(1-Math.max(0,Math.min(1,v)))*pH,yF=v=>pT+(1-Math.max(0,Math.min(1,v/maxFc)))*pH,tY=yK(0.6);
-svg.append(svgEl("line",{x1:pL,y1:pT+pH,x2:W-pR,y2:pT+pH,stroke:"#E4E4E7"}),svgEl("line",{x1:pL,y1:tY,x2:W-pR,y2:tY,stroke:"#71717A","stroke-dasharray":"4 4"}),svgEl("text",{x:4,y:tY+3,"font-size":10,fill:"#71717A","font-family":"monospace"},"0.60"),svgEl("polyline",{fill:"none",stroke:"#FF5500","stroke-width":2.5,points:steps.map((s,i)=>`${xAt(i)},${yF(s.gpnmb_fc)}`).join(" ")}),svgEl("polyline",{fill:"none",stroke:"#0A0A0A","stroke-width":2,points:steps.map((s,i)=>`${xAt(i)},${yK(s.car_t_killing)}`).join(" ")}));
-steps.forEach((s,i)=>{const x=xAt(i);svg.append(svgEl("circle",{cx:x,cy:yF(s.gpnmb_fc),r:3.5,fill:"#FF5500"}),svgEl("circle",{cx:x,cy:yK(s.car_t_killing),r:3.5,fill:"#0A0A0A"}),svgEl("text",{x,y:H-6,"text-anchor":"middle","font-size":10,fill:"#71717A","font-family":"monospace"},`S${Number(s.step)}`));});
+  const svg=$("trajChart"),W=640,H=190,pL=32,pR=16,pT=14,pB=24,pW=W-pL-pR,pH=H-pT-pB;
+  svg.replaceChildren();if(!steps||!steps.length)return;
+  const maxFc=Math.max(8,...steps.map(s=>Number(s.gpnmb_fc||1)));
+  const xAt=i=>steps.length===1?pL+pW/2:pL+(i/(steps.length-1))*pW;
+  const yK=v=>pT+(1-Math.max(0,Math.min(1,v)))*pH,yF=v=>pT+(1-Math.max(0,Math.min(1,v/maxFc)))*pH,tY=yK(0.6);
+  svg.append(svgEl("line",{x1:pL,y1:pT+pH,x2:W-pR,y2:pT+pH,stroke:"#E4E4E7"}),svgEl("line",{x1:pL,y1:tY,x2:W-pR,y2:tY,stroke:"#71717A","stroke-dasharray":"4 4"}),svgEl("text",{x:4,y:tY+3,"font-size":10,fill:"#71717A","font-family":"monospace"},"0.60"),svgEl("polyline",{fill:"none",stroke:"#FF5500","stroke-width":2.5,points:steps.map((s,i)=>`${xAt(i)},${yF(s.gpnmb_fc)}`).join(" ")}),svgEl("polyline",{fill:"none",stroke:"#0A0A0A","stroke-width":2,points:steps.map((s,i)=>`${xAt(i)},${yK(s.car_t_killing)}`).join(" ")}));
+  steps.forEach((s,i)=>{const x=xAt(i);svg.append(svgEl("circle",{cx:x,cy:yF(s.gpnmb_fc),r:3.5,fill:"#FF5500"}),svgEl("circle",{cx:x,cy:yK(s.car_t_killing),r:3.5,fill:"#0A0A0A"}),svgEl("text",{x,y:H-6,"text-anchor":"middle","font-size":10,fill:"#71717A","font-family":"monospace"},`S${Number(s.step)}`));});
 }
 function td(txt,b,a){
-const c=document.createElement("td");
-if(b){const s=document.createElement("strong");s.textContent=txt;c.appendChild(s);}else c.textContent=txt;
-if(a){c.style.color="#FF5500";c.style.fontWeight="600";}
-return c;
+  const c=document.createElement("td");
+  if(b){const s=document.createElement("strong");s.textContent=txt;c.appendChild(s);}else c.textContent=txt;
+  if(a){c.style.color="#FF5500";c.style.fontWeight="600";}
+  return c;
 }
 function errRow(msg){
-const tr=document.createElement("tr"),c=document.createElement("td");
-c.colSpan=9;c.style.color="#FF5500";c.textContent=`Error: ${msg}`;tr.appendChild(c);$("traceBody").replaceChildren(tr);
+  const tr=document.createElement("tr"),c=document.createElement("td");
+  c.colSpan=9;c.style.color="#FF5500";c.textContent=`Error: ${msg}`;tr.appendChild(c);$("traceBody").replaceChildren(tr);
 }
 function renderResult(d){
-lastPayload=d;$("kpiGpnmb").textContent=`${Number(d.final_gpnmb_fc).toFixed(2)}x`;$("kpiKilling").textContent=Number(d.final_car_t_killing).toFixed(3);$("kpiViability").textContent=Number(d.final_viability).toFixed(2);$("kpiBudget").textContent=`${Number(d.budget_saved_pct).toFixed(1)}%`;$("kpiTrueLine").textContent=`True Line: ${d.true_cell_line}`;
-const p=$("kpiStatus");p.textContent=d.outcome_label||(d.task_solved?"SOLVED":"UNSOLVED");p.classList.toggle("solved",Boolean(d.task_solved));
-renderChart(d.steps||[]);
-$("traceBody").replaceChildren(...(d.steps||[]).map(s=>{
-const tr=document.createElement("tr"),r=Number(s.reward);
-tr.append(td(String(s.step)),td(String(s.action),true),td(String(s.dosage)),td(String(s.assay)),td(`${Number(s.gpnmb_fc).toFixed(2)}x`,false,true),td(Number(s.car_t_killing).toFixed(3)),td(Number(s.viability).toFixed(2)),td(Number(s.uncertainty).toFixed(2)),td(`${r>=0?"+":""}${r.toFixed(2)}`));
-return tr;
-}));
+  lastPayload=d;$("kpiGpnmb").textContent=`${Number(d.final_gpnmb_fc).toFixed(2)}x`;$("kpiKilling").textContent=Number(d.final_car_t_killing).toFixed(3);$("kpiViability").textContent=Number(d.final_viability).toFixed(2);$("kpiBudget").textContent=`${Number(d.budget_saved_pct).toFixed(1)}%`;$("kpiTrueLine").textContent=`True Line: ${d.true_cell_line}`;
+  const p=$("kpiStatus");p.textContent=d.outcome_label||(d.task_solved?"SOLVED":"UNSOLVED");p.classList.toggle("solved",Boolean(d.task_solved));
+  renderChart(d.steps||[]);
+  $("traceBody").replaceChildren(...(d.steps||[]).map(s=>{
+    const tr=document.createElement("tr"),r=Number(s.reward);
+    tr.append(td(String(s.step)),td(String(s.action),true),td(String(s.dosage)),td(String(s.assay)),td(`${Number(s.gpnmb_fc).toFixed(2)}x`,false,true),td(Number(s.car_t_killing).toFixed(3)),td(Number(s.viability).toFixed(2)),td(Number(s.uncertainty).toFixed(2)),td(`${r>=0?"+":""}${r.toFixed(2)}`));
+    return tr;
+  }));
 }
 $("runBtn").addEventListener("click",async()=>{
-const btn=$("runBtn");btn.disabled=true;btn.textContent="Running Simulation...";
-const body={task:"thyroid_gpnmb",cell_line:selectedCohort,agent:agentSelect.value,seed:Number($("seedInput").value||42),max_steps:Number($("stepsInput").value||6)};
-if(agentSelect.value==="manual")body.manual_action={compound:compoundSelect.value,dosage:Number(dosageSelect.value),assay:assaySelect.value};
-try{
-const res=await fetch("/api/simulate",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body)});
-if(!res.ok){
-let msg=`HTTP ${res.status}`;
-try{const e=await res.json();if(typeof e.detail==="string")msg+=`: ${e.detail}`;else if(Array.isArray(e.detail))msg+=`: ${e.detail.map(x=>x.msg||JSON.stringify(x)).join("; ")}`;}catch(_){}
-throw new Error(msg);
-}
-renderResult(await res.json());
-}catch(e){errRow(e instanceof Error?e.message:String(e));}
-finally{btn.disabled=false;btn.textContent="Run Virtual Lab Rollout";}
+  const btn=$("runBtn");btn.disabled=true;btn.textContent="Running Simulation...";
+  const body={task:"thyroid_gpnmb",cell_line:selectedCohort,agent:agentSelect.value,seed:Number($("seedInput").value||42),max_steps:Number($("stepsInput").value||6)};
+  if(agentSelect.value==="manual")body.manual_action={compound:compoundSelect.value,dosage:Number(dosageSelect.value),assay:assaySelect.value};
+  try{
+    const res=await fetch("/api/simulate",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body)});
+    if(!res.ok){
+      let msg=`HTTP ${res.status}`;
+      try{const e=await res.json();if(typeof e.detail==="string")msg+=`: ${e.detail}`;else if(Array.isArray(e.detail))msg+=`: ${e.detail.map(x=>x.msg||JSON.stringify(x)).join("; ")}`;}catch(_){}
+      throw new Error(msg);
+    }
+    renderResult(await res.json());
+  }catch(e){errRow(e instanceof Error?e.message:String(e));}
+  finally{btn.disabled=false;btn.textContent="Run Virtual Lab Rollout";}
 });
 $("copyJsonBtn").addEventListener("click",async()=>{
-if(!lastPayload)return;const b=$("copyJsonBtn");
-try{if(!navigator.clipboard?.writeText)throw new Error();await navigator.clipboard.writeText(JSON.stringify(lastPayload,null,2));b.textContent="Copied";}
-catch(_){b.textContent="Copy failed";}
-setTimeout(()=>{b.textContent="Copy JSON";},1200);
+  if(!lastPayload)return;const b=$("copyJsonBtn");
+  try{if(!navigator.clipboard?.writeText)throw new Error();await navigator.clipboard.writeText(JSON.stringify(lastPayload,null,2));b.textContent="Copied";}
+  catch(_){b.textContent="Copy failed";}
+  setTimeout(()=>{b.textContent="Copy JSON";},1200);
 });
 loadHealth();
-  </script>
+</script>
 </body>
 </html>

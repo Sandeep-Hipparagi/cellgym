@@ -7,6 +7,7 @@ import sys
 import threading
 from pathlib import Path
 from typing import Any, Literal
+from urllib.parse import urlparse
 
 import numpy as np
 from fastapi import FastAPI, HTTPException
@@ -35,6 +36,7 @@ from cellgym.types import InterventionType  # noqa: E402
 
 TEMPLATE_PATH = Path(__file__).resolve().parent / "templates" / "index.html"
 DEFAULT_WEIGHTS_DIR = Path(__file__).resolve().parent / "weights"
+DEFAULT_SPACE_URL = "https://sandeep4235-cellgemma.hf.space"
 _CACHED_TEMPLATE_HTML: str | None = (
     TEMPLATE_PATH.read_text(encoding="utf-8") if TEMPLATE_PATH.exists() else None
 )
@@ -266,6 +268,19 @@ def index() -> HTMLResponse:
     return HTMLResponse(_CACHED_TEMPLATE_HTML)
 
 
+def _resolve_space_url() -> str:
+    """Validate optional CELLGEMMA_SPACE_URL override (https:// only), falling back safely."""
+    raw = os.getenv("CELLGEMMA_SPACE_URL", "").strip()
+    if not raw:
+        return DEFAULT_SPACE_URL
+    if any(ch.isspace() for ch in raw):
+        return DEFAULT_SPACE_URL
+    parsed = urlparse(raw)
+    if parsed.scheme.lower() != "https" or not parsed.netloc:
+        return DEFAULT_SPACE_URL
+    return raw.rstrip("/")
+
+
 @app.get("/api/health")
 def health() -> dict[str, Any]:
     _, backend_name, degraded_reason = _build_backend()
@@ -274,6 +289,7 @@ def health() -> dict[str, Any]:
         "version": getattr(cellgym, "__version__", "0.2.2"),
         "backend": backend_name,
         "backend_degraded": degraded_reason is not None,
+        "space_url": _resolve_space_url(),
         "tasks": ["thyroid_gpnmb", "sensitization", "pathway_discovery"],
     }
     if degraded_reason:

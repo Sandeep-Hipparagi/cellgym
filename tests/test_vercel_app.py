@@ -17,7 +17,7 @@ from fastapi.testclient import TestClient
 
 def test_vercel_editorial_ui_and_health() -> None:
     assert TEMPLATE_PATH.exists()
-    assert TEMPLATE_PATH.stat().st_size < 15 * 1024
+    assert TEMPLATE_PATH.stat().st_size < 24 * 1024
 
     client = TestClient(app)
 
@@ -25,6 +25,12 @@ def test_vercel_editorial_ui_and_health() -> None:
     assert res_html.status_code == 200
     assert "#FF5500" in res_html.text
     assert 'id="trajChart"' in res_html.text
+    assert "RL Virtual Lab" in res_html.text
+    assert "Live CellGemma Studio" in res_html.text
+    assert 'role="tablist"' in res_html.text
+    assert 'href="https://sandeep4235-cellgemma.hf.space"' in res_html.text
+    assert "<iframe" not in res_html.text.lower()
+    assert "<gradio-app" not in res_html.text.lower()
 
     res_health = client.get("/api/health")
     assert res_health.status_code == 200
@@ -32,6 +38,7 @@ def test_vercel_editorial_ui_and_health() -> None:
     assert payload["status"] == "ok"
     assert payload["version"] == "0.2.2"
     assert payload["backend"] == "mock"
+    assert payload["space_url"] == "https://sandeep4235-cellgemma.hf.space"
     assert "thyroid_gpnmb" in payload["tasks"]
 
 
@@ -294,3 +301,30 @@ def test_vercel_ppo_cache_key_thread_safety_pretrained_and_xss_guards(
     assert ".innerHTML=" not in html
     assert "dosageSelect.disabled=isDeclare" in html
     assert "assaySelect.disabled=isDeclare" in html
+
+
+def test_vercel_space_url_validation_and_overrides(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    import api.index as api_mod
+
+    client = TestClient(api_mod.app)
+
+    # Valid https:// override is honored (with trailing slash normalized)
+    monkeypatch.setenv("CELLGEMMA_SPACE_URL", "https://custom-cellgemma.hf.space/")
+    res_custom = client.get("/api/health")
+    assert res_custom.status_code == 200
+    assert res_custom.json()["space_url"] == "https://custom-cellgemma.hf.space"
+
+    # Non-https schemes and malformed URLs are rejected safely in favor of DEFAULT_SPACE_URL
+    for unsafe_url in (
+        "javascript:alert(1)",
+        "data:text/html,<script>alert(1)</script>",
+        "http://insecure-space.example.com",
+        "https://bad host with spaces",
+        "relative/path",
+    ):
+        monkeypatch.setenv("CELLGEMMA_SPACE_URL", unsafe_url)
+        res_bad = client.get("/api/health")
+        assert res_bad.status_code == 200
+        assert res_bad.json()["space_url"] == api_mod.DEFAULT_SPACE_URL
