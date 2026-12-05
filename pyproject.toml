@@ -33,9 +33,11 @@ classifiers = [
     "Topic :: Scientific/Engineering :: Bio-Informatics",
     "Topic :: Scientific/Engineering :: Artificial Intelligence",
 ]
-# Core dependencies stay lean (< 45 MB unzipped) so serverless deployments fit Vercel's 250 MB limit
+# Core dependencies stay lean (< 60 MB unzipped) so serverless deployments fit Vercel's 250 MB limit
 dependencies = [
+    "fastapi>=0.115.0",
     "gymnasium>=1.0.0",
+    "httpx>=0.27.0",
     "numpy>=1.26.0",
     "pydantic>=2.7.0",
     "pyyaml>=6.0.1",
