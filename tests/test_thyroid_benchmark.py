@@ -16,6 +16,7 @@ from cellgym import (
     RewardRegistry,
     load_config,
 )
+from cellgym.agents import BaselinePPOAgent, PPOConfig
 from cellgym.envs.tasks.thyroid_gpnmb import THYROID_CELL_LINES
 
 
@@ -226,3 +227,92 @@ def test_random_blinded_pomdp_sampling_and_disambiguation() -> None:
     assert np.linalg.norm(c_bcpap - c_tpc1) > 5.0
     assert np.linalg.norm(c_ihh4 - c_tpc1) > 4.0
     assert np.linalg.norm(c_bcpap - c_ihh4) > 3.5
+
+
+def test_viability_only_trial_does_not_leak_stalled_killing_evidence() -> None:
+    cfg = load_config(task_name="thyroid_gpnmb", noise_name="low_noise")
+    env = BioLabEnv(config=cfg, include_latent_state_in_info=True)
+    env.reset(seed=10, options={"baseline_profile": "TPC-1"})
+
+    _obs, _r1, term1, _trunc1, info1 = env.step_custom(
+        intervention_type=InterventionClass.SMALL_MOLECULE,
+        target_id_or_smiles="NVP-BHG712",
+        dosage_level=0.6,
+        assay_readout_type=AssayReadoutType.VIABILITY_ONLY,
+    )
+    assert term1 is False
+    assert info1["assays_run"] == []
+    assert info1["latent_state"].diagnostic_evidence_flags.get("stalled_killing_observed") is not True
+
+    _obs, r_decl, term_decl, _trunc_decl, info_decl = env.step_custom(
+        intervention_type=InterventionClass.DECLARE_RESISTANT,
+        target_id_or_smiles="DECLARE_RESISTANT",
+        dosage_level=0.0,
+    )
+    assert term_decl is True
+    assert info_decl["task_solved"] is False
+    assert r_decl == pytest.approx(-1.5)
+
+
+def test_ppo_solves_tpc1_two_phase_pomdp_without_blind_guessing() -> None:
+    """Trained BaselinePPOAgent must run a diagnostic assay before declaring resistance on TPC-1."""
+    cfg = load_config(task_name="thyroid_gpnmb")
+    cfg.task.baseline_profile = "TPC-1"
+    env = BioLabEnv(config=cfg)
+    agent = BaselinePPOAgent(
+        env,
+        config=PPOConfig(
+            hidden_dim=64,
+            learning_rate=2e-3,
+            entropy_coef=0.07,
+            batch_episodes=8,
+            seed=44,
+        ),
+    )
+    agent.train(total_episodes=80, seed=500)
+
+    solved = 0
+    for ep in range(6):
+        obs, _ = env.reset(seed=2100 + ep)
+        done = False
+        last_info: dict[str, object] = {}
+        while not done:
+            action = agent.act(obs, deterministic=True)
+            obs, _reward, terminated, truncated, last_info = env.step(action)
+            done = bool(terminated or truncated)
+        if last_info.get("task_solved"):
+            solved += 1
+            assays = last_info.get("assays_run", [])
+            assert isinstance(assays, list) and len(assays) >= 1
+            assert last_info.get("declared_resistant") is True
+
+    assert solved >= 4  # >= 67%, clearing RandomAgent (33%) without POMDP bypass
+
+    # Verify B-CPAP sensitive cohort remains intact with the same PPO architecture
+    cfg_sens = load_config(task_name="thyroid_gpnmb")
+    cfg_sens.task.baseline_profile = "B-CPAP"
+    env_sens = BioLabEnv(config=cfg_sens)
+    agent_sens = BaselinePPOAgent(
+        env_sens,
+        config=PPOConfig(
+            hidden_dim=64,
+            learning_rate=2e-3,
+            entropy_coef=0.07,
+            batch_episodes=8,
+            seed=42,
+        ),
+    )
+    agent_sens.train(total_episodes=80, seed=300)
+    sens_solved = 0
+    for ep in range(6):
+        obs, _ = env_sens.reset(seed=2000 + ep)
+        done = False
+        info_s: dict[str, object] = {}
+        while not done:
+            obs, _r, term, trunc, info_s = env_sens.step(
+                agent_sens.act(obs, deterministic=True)
+            )
+            done = bool(term or trunc)
+        if info_s.get("task_solved"):
+            sens_solved += 1
+    assert sens_solved >= 5

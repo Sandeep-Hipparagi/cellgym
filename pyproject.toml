@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "cellgym"
-version = "0.2.1"
+version = "0.2.2"
 description = "Open-source, biologically grounded RL virtual laboratory powered by Google DeepMind's CellGemma"
 readme = "README.md"
 license = { file = "LICENSE" }
@@ -89,6 +89,7 @@ dev = [
 
 [tool.hatch.build.targets.wheel]
 packages = ["src/cellgym"]
+artifacts = ["src/cellgym/configs/**/*.yaml"]
 
 [tool.vercel]
 entrypoint = "api.index:app"

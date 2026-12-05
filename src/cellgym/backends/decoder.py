@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import math
 import re
+import warnings
 from abc import ABC, abstractmethod
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass
@@ -14,7 +15,7 @@ from numpy.typing import NDArray
 
 from cellgym.backends.hf_artifacts import CellGemmaArtifactStore, DecoderBundle
 
-RESIDUAL_TOKEN_RE = re.compile(r"(?:^|[\s,;])([+-])([A-Za-z0-9_.\-]+)")
+RESIDUAL_TOKEN_RE = re.compile(r"(?:^|[\s,;])([+-])([A-Za-z][A-Za-z0-9_.\-]*)")
 
 
 def _norm_ppf(p: float) -> float:
@@ -188,12 +189,12 @@ class RankDecayExpressionDecoder(ExpressionDecoder):
                 f"mean_shift_baseline shape {baseline_arr.shape} != ({n_genes},)."
             )
 
-        gene_to_idx = {name: i for i, name in enumerate(gene_names)}
+        gene_to_idx = {name.upper(): i for i, name in enumerate(gene_names)}
         residual_lfc = np.zeros(n_genes, dtype=np.float32)
         unmapped: list[str] = []
 
         for item in ranked_residuals:
-            idx = gene_to_idx.get(item.gene)
+            idx = gene_to_idx.get(item.gene.upper())
             if idx is None:
                 unmapped.append(item.gene)
                 continue
@@ -245,13 +246,13 @@ class QuantileCalibratedDecoder(ExpressionDecoder):
                 f"mean_shift_baseline shape {baseline_arr.shape} != ({n_genes},)."
             )
 
-        gene_to_idx = {name: i for i, name in enumerate(gene_names)}
+        gene_to_idx = {name.upper(): i for i, name in enumerate(gene_names)}
         residual_lfc = np.zeros(n_genes, dtype=np.float32)
         unmapped: list[str] = []
         total_ranked = max(len(ranked_residuals), 1)
 
         for item in ranked_residuals:
-            idx = gene_to_idx.get(item.gene)
+            idx = gene_to_idx.get(item.gene.upper())
             if idx is None:
                 unmapped.append(item.gene)
                 continue
@@ -302,6 +303,40 @@ class OfficialExpressionDecoder(ExpressionDecoder):
         self._base_scale = float(self.config.get("residual_scale", self.config.get("scale", 2.8)))
         self._decay = float(self.config.get("rank_decay", 0.03))
         self._max_abs = float(self.config.get("max_abs_residual", 5.0))
+        self._validate_weight_keys()
+
+    _SCALE_KEYS: ClassVar[tuple[str, ...]] = ("gene_scale", "decoder.scale", "scale")
+    _PROJ_WEIGHT_KEYS: ClassVar[tuple[str, ...]] = (
+        "decoder.weight",
+        "proj.weight",
+        "linear.weight",
+        "weight",
+    )
+    _PROJ_BIAS_KEYS: ClassVar[tuple[str, ...]] = (
+        "decoder.bias",
+        "proj.bias",
+        "linear.bias",
+        "bias",
+    )
+
+    def _validate_weight_keys(self) -> None:
+        if not self.weights:
+            warnings.warn(
+                f"OfficialExpressionDecoder bundle {self.dataset_name!r} has empty weights; "
+                "using unprojected rank-decay scaling.",
+                UserWarning,
+                stacklevel=3,
+            )
+            return
+        expected = set(self._SCALE_KEYS) | set(self._PROJ_WEIGHT_KEYS)
+        if not (expected & set(self.weights.keys())):
+            warnings.warn(
+                f"OfficialExpressionDecoder bundle {self.dataset_name!r} weights "
+                f"{sorted(self.weights.keys())} do not contain any expected tensor keys "
+                f"{sorted(expected)}; falling back to unprojected rank-decay scaling.",
+                UserWarning,
+                stacklevel=3,
+            )
 
     @classmethod
     def from_pretrained(
@@ -341,17 +376,24 @@ class OfficialExpressionDecoder(ExpressionDecoder):
             raw_scores[g_idx] = np.float32(direction * math.exp(-self._decay * rank))
 
         # Apply diagonal / linear / MLP projection weights when present in model.safetensors
-        weight = self._find_tensor(("gene_scale", "decoder.scale", "scale"))
-        if weight is not None and weight.ndim == 1 and weight.shape[0] == n_genes:
-            projected = raw_scores * weight * np.float32(self._base_scale)
-            return np.asarray(
-                np.clip(projected, -self._max_abs, self._max_abs), dtype=np.float32
+        weight = self._find_tensor(self._SCALE_KEYS)
+        if weight is not None:
+            if weight.ndim == 1 and weight.shape[0] == n_genes:
+                projected = raw_scores * weight * np.float32(self._base_scale)
+                return np.asarray(
+                    np.clip(projected, -self._max_abs, self._max_abs), dtype=np.float32
+                )
+            warnings.warn(
+                f"Scale tensor shape {weight.shape} does not match expected ({n_genes},); "
+                "falling back to unprojected rank-decay scaling.",
+                UserWarning,
+                stacklevel=3,
             )
 
-        proj_w = self._find_tensor(("decoder.weight", "proj.weight", "linear.weight", "weight"))
-        proj_b = self._find_tensor(("decoder.bias", "proj.bias", "linear.bias", "bias"))
-        if proj_w is not None and proj_w.ndim == 2:
-            if proj_w.shape == (n_genes, n_genes):
+        proj_w = self._find_tensor(self._PROJ_WEIGHT_KEYS)
+        proj_b = self._find_tensor(self._PROJ_BIAS_KEYS)
+        if proj_w is not None:
+            if proj_w.ndim == 2 and proj_w.shape == (n_genes, n_genes):
                 projected = raw_scores @ proj_w.T
                 if proj_b is not None and proj_b.shape == (n_genes,):
                     projected = projected + proj_b
@@ -359,7 +401,7 @@ class OfficialExpressionDecoder(ExpressionDecoder):
                 return np.asarray(
                     np.clip(projected, -self._max_abs, self._max_abs), dtype=np.float32
                 )
-            if proj_w.shape[0] == n_genes and proj_w.shape[1] >= 1:
+            if proj_w.ndim == 2 and proj_w.shape[0] == n_genes and proj_w.shape[1] >= 1:
                 rank_basis = np.zeros(proj_w.shape[1], dtype=np.float32)
                 for rank, (g_idx, direction) in enumerate(
                     zip(gene_indices, directions, strict=True)
@@ -373,15 +415,16 @@ class OfficialExpressionDecoder(ExpressionDecoder):
                     return np.asarray(
                         np.clip(projected, -self._max_abs, self._max_abs), dtype=np.float32
                     )
+            else:
+                warnings.warn(
+                    f"Projection tensor shape {proj_w.shape} incompatible with n_genes={n_genes}; "
+                    "falling back to unprojected rank-decay scaling.",
+                    UserWarning,
+                    stacklevel=3,
+                )
 
-        # Fallback: calibrate rank-decay amplitude using norm of loaded safetensors weights
-        gain = 1.0
-        if self.weights:
-            first_tensor = next(iter(self.weights.values()))
-            rms = float(np.sqrt(np.mean(first_tensor**2))) if first_tensor.size else 1.0
-            if rms > 0.0:
-                gain = float(np.clip(rms, 0.5, 2.0))
-        scaled = raw_scores * np.float32(self._base_scale * gain)
+        # Deterministic unprojected rank-decay scaling (never depends on arbitrary dict tensor order)
+        scaled = raw_scores * np.float32(self._base_scale)
         return np.asarray(np.clip(scaled, -self._max_abs, self._max_abs), dtype=np.float32)
 
     def _find_tensor(self, candidates: tuple[str, ...]) -> NDArray[np.float32] | None:

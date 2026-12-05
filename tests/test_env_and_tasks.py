@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import numpy as np
+import pytest
 from gymnasium.utils.env_checker import check_env
 
 from cellgym import AssayReadoutType, BioLabEnv, InterventionClass, RewardRegistry, load_config
@@ -69,7 +70,7 @@ def test_pathway_discovery_minimal_combinatorial_crispr() -> None:
 
 def test_overdose_anti_reward_hacking_terminates_on_culture_death() -> None:
     cfg = load_config(task_name="sensitization")
-    env = BioLabEnv(config=cfg)
+    env = BioLabEnv(config=cfg, include_latent_state_in_info=True)
     env.reset(seed=0)
 
     terminated = False
@@ -87,3 +88,58 @@ def test_overdose_anti_reward_hacking_terminates_on_culture_death() -> None:
     assert info["ood_assessment"].is_ood is True
     assert last_reward < 0.0
     assert info["latent_state"].viability < 0.9
+
+
+def test_load_config_packaged_resources_and_strict_missing_errors() -> None:
+    cfg = load_config(task_name="thyroid_gpnmb", noise_name="low_noise", budget_name="strict_discovery")
+    assert cfg.task.name == "thyroid_gpnmb"
+    assert cfg.noise.enable_batch_effects is False
+    assert cfg.budgets.initial_budget_usd == 2500.0
+
+    with pytest.raises(FileNotFoundError, match="Task config 'nonexistent_task'"):
+        load_config(task_name="nonexistent_task")
+    with pytest.raises(FileNotFoundError, match="Noise config 'nonexistent_noise'"):
+        load_config(noise_name="nonexistent_noise")
+    with pytest.raises(FileNotFoundError, match="Budget config 'nonexistent_budget'"):
+        load_config(budget_name="nonexistent_budget")
+    with pytest.raises(FileNotFoundError, match="Config file not found"):
+        load_config(config_path="nonexistent_dir/config.yaml")
+
+
+def test_latent_state_opt_in_and_seed_sequence_isolation() -> None:
+    cfg = load_config(task_name="sensitization", noise_name="scrna_realistic")
+    cfg.environment.n_genes = 256
+    cfg.environment.n_cells = 16
+
+    # 1. Default BioLabEnv omits latent_state from info to avoid 5+ MB per-step cloning
+    default_env = BioLabEnv(config=cfg)
+    _, reset_info = default_env.reset(seed=0)
+    assert "latent_state" not in reset_info
+    _, _, _, _, step_info = default_env.step_custom(
+        intervention_type=InterventionClass.SMALL_MOLECULE,
+        target_id_or_smiles="trametinib",
+        dosage_level=0.5,
+    )
+    assert "latent_state" not in step_info
+
+    # 2. Opt-in includes latent_state
+    opt_env = BioLabEnv(config=cfg, include_latent_state_in_info=True)
+    _, opt_reset_info = opt_env.reset(seed=0)
+    assert "latent_state" in opt_reset_info
+    _, _, _, _, opt_step_info = opt_env.step_custom(
+        intervention_type=InterventionClass.SMALL_MOLECULE,
+        target_id_or_smiles="trametinib",
+        dosage_level=0.5,
+    )
+    assert "latent_state" in opt_step_info
+
+    # 3. SeedSequence isolates (seed=0, step=1) from (seed=1, step=0)
+    default_env.reset(seed=0)
+    seeds_0_1 = default_env._spawn_step_seeds(1)
+    default_env.reset(seed=1)
+    seeds_1_0 = default_env._spawn_step_seeds(0)
+    assert seeds_0_1 != seeds_1_0
+
+    # Identical (seed, step) remains deterministic
+    default_env.reset(seed=0)
+    assert default_env._spawn_step_seeds(1) == seeds_0_1

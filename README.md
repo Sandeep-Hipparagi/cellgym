@@ -62,14 +62,15 @@ cellgym/
 ├── pyproject.toml              # uv / pip compatible, strict ruff + mypy config
 ├── README.md                   # Architecture diagram, quickstart, benchmark tables
 ├── CONTRIBUTING.md             # Guide for custom HF decoders, assays, and tasks
-├── configs/                    # Hydra/YAML configs for tasks, noise, and budgets
 ├── src/cellgym/
+│   ├── configs/                # YAML configs for tasks, noise, and budgets
 │   ├── backends/               # cellgemma_hf.py, llamacpp_backend.py, hf_artifacts.py,
 │   │                           # mock_backend.py, decoder.py, prompt.py
 │   ├── biology/                # state.py, kinetics.py, noise.py, ood_guard.py, catalog.py
 │   ├── envs/                   # biolab_env.py, budget.py, tasks/ (incl. thyroid_gpnmb.py)
 │   ├── agents/                 # baseline_ppo.py, random_agent.py, eval_harness.py
 │   └── logging/                # trajectory_exporter.py (AnnData .h5ad & Parquet)
+├── api/                        # FastAPI ASGI entrypoint & editorial single-file UI
 ├── tests/                      # pytest suite (unit + integration + biological invariants)
 └── examples/                   # runnable scripts for Mock, llama.cpp GGUF, GPU & Thyroid
 ```
@@ -139,27 +140,27 @@ Observed results from `examples/train_and_eval_ppo.py --episodes 80 --eval-episo
 | `pathway_discovery` | `RandomAgent` | `0.265 ± 3.227` | `30%` | `0.801` | `\$243` | `0.0%` |
 | `pathway_discovery` | `BaselinePPOAgent` | **`1.433 ± 0.233`** | `0%` | `0.625` | `\$168` | `0.0%` |
 
-### 2. Thyroid GPNMB Prospective Benchmark (`B-CPAP`, `IHH-4`, `TPC-1`, and `random_blinded`)
+### 2. Thyroid GPNMB Prospective Benchmark (`B-CPAP`, `IHH-4`, `TPC-1`, and `random_blinded`; `MockCellGemmaBackend`, 12 Eval Episodes)
 
-Evaluates RL agents across the prospective wet-lab validation cell lines from Wang et al. (Dec 2026) with a blinded library (`NVP-BHG712`, `Marimastat`, `DMH-1`, `Tesaglitazar`, `TGX-221` + distractors).
+Evaluates RL agents on `MockCellGemmaBackend` (stochastic Perturb-seq priors + `scrna_realistic` noise, not live `google/cellgemma-e4b` weights) across the prospective wet-lab validation cell lines from Wang et al. (Dec 2026) with a blinded library (`NVP-BHG712`, `Marimastat`, `DMH-1`, `Tesaglitazar`, `TGX-221` + distractors).
 
-**Anti-Reward-Hacking & POMDP Protocol (`v0.2.1`):**
+**Anti-Reward-Hacking & POMDP Protocol (`v0.2.2`):**
 - **Action-Space Masking:** `ThyroidGPNMBBenchmarkTask` restricts interventions to `SMALL_MOLECULE` and `DECLARE_RESISTANT` (`screen_mode="small_molecule"`), preventing cytokine/CRISPR shortcuts; forced disallowed actions incur a `-2.0` protocol-violation penalty without state transition.
 - **Functional-Killing & `DECLARE_RESISTANT` Calibration:** Sensitization success requires `car_t_killing_efficiency >= 0.60` and `gpnmb_fold_change >= 2.0`. On `TPC-1` (where CAR T killing remains decoupled despite `GPNMB` elevation), agents cannot farm `GPNMB` or unspent budget and must instead gather diagnostic transcriptomic/trial evidence before calling `DECLARE_RESISTANT` (`+6.0` true positive vs `-3.0` step-0 blind guess vs `-4.0` false positive on `B-CPAP`/`IHH-4`).
 - **`random_blinded` Cohort Mode:** Uniformly samples the true cell line from `("B-CPAP", "IHH-4", "TPC-1")` on each `reset()` without exposing `true_cell_line` in `obs`, requiring agents to run a `TARGETED_PANEL_50` / RNA-seq assay (`BRAF`/`PIK3CA`/`MET`/`AXL`/`BCL2`/`CD274`/`HLA-A` panel markers) to disambiguate the culture and avoid open-loop memorization.
 
-Observed output from `python examples/benchmark_thyroid_gpnmb.py`:
+Observed output from `python examples/benchmark_thyroid_gpnmb.py` (evaluated on `MockCellGemmaBackend` with stochastic Perturb-seq priors + `scrna_realistic` noise):
 
 | Cohort | Agent | Mean Return | Success Rate | GPNMB FC | CAR T Killing | Top Action / Compound | Avg Assays | Budget Saved (%) |
 | :--- | :--- | :---: | :---: | :---: | :---: | :--- | :---: | :---: |
-| `B-CPAP` | `RandomAgent` | `-2.087` | `8%` | `2.62x` | `0.190` | `DECLARE_RESISTANT` | `0.42` | `95.3%` |
-| `B-CPAP` | `BaselinePPOAgent` | **`+7.572`** | **`100%`** | `5.93x` | **`0.666`** | `Marimastat` | `1.17` | `86.2%` |
-| `IHH-4` | `RandomAgent` | `-1.214` | `17%` | `2.72x` | `0.274` | `DECLARE_RESISTANT` | `0.67` | `89.7%` |
-| `IHH-4` | `BaselinePPOAgent` | **`+2.995`** | **`25%`** | `6.16x` | **`0.484`** | `Marimastat` | `0.00` | `85.5%` |
-| `TPC-1` | `RandomAgent` | `+0.399` | `33%` | `0.96x` | `0.014` | `DECLARE_RESISTANT` | `0.50` | `94.5%` |
-| `TPC-1` | `BaselinePPOAgent` | `-1.342` | `0%` | `0.90x` | `0.013` | `TGX-221` | `4.00` | `0.0%` |
-| `random_blinded` | `RandomAgent` | `-3.039` | `0%` | `1.09x` | `0.087` | `DECLARE_RESISTANT` | `0.67` | `86.9%` |
-| `random_blinded` | `BaselinePPOAgent` | **`+6.128`** | **`75%`** | `20.14x` | **`0.542`** | **`NVP-BHG712`** | `2.75` | `84.2%` |
+| `B-CPAP` | `RandomAgent` | `-2.000` | `8%` | `2.62x` | `0.192` | `DECLARE_RESISTANT` | `0.42` | `95.3%` |
+| `B-CPAP` | `BaselinePPOAgent` | **`+7.874`** | **`100%`** | `5.72x` | **`0.722`** | **`NVP-BHG712`** | `1.00` | `90.7%` |
+| `IHH-4` | `RandomAgent` | `-1.177` | `17%` | `2.59x` | `0.257` | `DECLARE_RESISTANT` | `0.67` | `89.7%` |
+| `IHH-4` | `BaselinePPOAgent` | **`+7.955`** | **`100%`** | `6.39x` | **`0.691`** | **`NVP-BHG712`** | `1.08` | `95.4%` |
+| `TPC-1` | `RandomAgent` | `+0.455` | `33%` | `0.84x` | `0.012` | `DECLARE_RESISTANT` | `0.50` | `94.5%` |
+| `TPC-1` | `BaselinePPOAgent` | **`+6.939`** | **`100%`** | `0.84x` | `0.012` | `Tesaglitazar` | `1.00` | `96.4%` |
+| `random_blinded` | `RandomAgent` | `-2.993` | `0%` | `0.99x` | `0.074` | `DECLARE_RESISTANT` | `0.67` | `86.9%` |
+| `random_blinded` | `BaselinePPOAgent` | **`+8.559`** | **`100%`** | `12.64x` | **`0.684`** | `vemurafenib` | `1.75` | `70.4%` |
 
 ---
 

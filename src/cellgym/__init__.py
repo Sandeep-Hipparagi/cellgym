@@ -30,7 +30,7 @@ from cellgym.envs.biolab_env import AssayReadoutType, BioLabEnv
 from cellgym.envs.tasks.base import RewardRegistry
 from cellgym.types import InterventionType
 
-__version__ = "0.2.1"
+__version__ = "0.2.2"
 
 __all__ = [
     "AssayReadoutType",

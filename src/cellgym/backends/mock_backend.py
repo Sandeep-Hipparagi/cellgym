@@ -446,6 +446,7 @@ class MockCellGemmaBackend(CellGemmaBackend):
             cell_context=query.cell_context,
             source_genes=source_genes,
             mean_global_genes=mean_global_genes,
+            combinatorial_targets=query.combinatorial_targets,
         )
 
         # Deterministic hash combined with rollout seed so different queries stay reproducible

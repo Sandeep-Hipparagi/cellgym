@@ -34,14 +34,14 @@ CellGym supports loading dataset-specific CellGemma decoder bundles directly fro
 ## 2. Adding a New Assay Readout
 
 1. Add the assay enum member to `AssayReadoutType` in `src/cellgym/biology/noise.py`.
-2. Add cost (`assay_costs_usd`) and duration (`assay_durations_hours`) defaults in `configs/budgets/*.yaml` and `src/cellgym/config.py`.
+2. Add cost (`assay_costs_usd`) and duration (`assay_durations_hours`) defaults in `src/cellgym/configs/budgets/*.yaml` and `src/cellgym/config.py`.
 3. Implement measurement noise/masking behavior in `AssayNoiseInjector.measure(...)`, keeping partial observability intact (`observed_mask = 0.0` for unmeasured genes).
 
 ## 3. Adding a New Benchmark Task (`RewardRegistry`)
 
 1. Subclass `BaseTask` in `src/cellgym/envs/tasks/your_task.py`.
 2. Decorate with `@RewardRegistry.register("your_task")`.
-3. Provide a corresponding YAML configuration in `configs/tasks/your_task.yaml`.
+3. Provide a corresponding YAML configuration in `src/cellgym/configs/tasks/your_task.yaml`.
 4. Include anti-reward-hacking penalties (viability preservation, off-target drift, OOD penalty, and resource efficiency) inside `compute_step_reward(...)`.
 5. Add biological invariant tests in `tests/` confirming that unphysiological actions or lethal toxicity cannot yield high positive returns.
 

@@ -50,21 +50,25 @@ class HuggingFaceCellGemmaBackend(CellGemmaBackend):
         return self._config
 
     def build_quantization_kwargs(self) -> dict[str, Any]:
-        """Construct HuggingFace/bitsandbytes loading parameters."""
-        kwargs: dict[str, Any] = {"device_map": self._config.device_map}
+        """Construct HuggingFace/bitsandbytes loading parameters with bfloat16 dtype."""
         quant = self._config.quantization.lower()
-        if quant == "none":
-            return kwargs
-
         try:
             torch = importlib.import_module("torch")
             transformers = importlib.import_module("transformers")
-            importlib.import_module("bitsandbytes")
+            if quant in {"4bit", "8bit"}:
+                importlib.import_module("bitsandbytes")
         except ImportError as exc:
             raise RuntimeError(
                 "GPU quantized inference requires 'cellgym[gpu]' "
                 "(torch, transformers, accelerate, bitsandbytes)."
             ) from exc
+
+        kwargs: dict[str, Any] = {
+            "device_map": self._config.device_map,
+            "torch_dtype": torch.bfloat16,
+        }
+        if quant == "none":
+            return kwargs
 
         if quant == "4bit":
             kwargs["quantization_config"] = transformers.BitsAndBytesConfig(
@@ -118,11 +122,11 @@ class HuggingFaceCellGemmaBackend(CellGemmaBackend):
             if query.mean_shift_baseline is not None
             else np.zeros(len(query.gene_names), dtype=np.float32)
         )
-        source_genes = query.source_genes or self.top_gene_tokens(
-            query.baseline_expression, query.gene_names, top_k=24
+        source_genes = query.source_genes or self._prompt_builder.rank_positive_genes(
+            query.baseline_expression, query.gene_names, top_k=1000
         )
-        mean_global_genes = query.mean_global_genes or self.top_gene_tokens(
-            np.abs(mean_shift), query.gene_names, top_k=16
+        mean_global_genes = query.mean_global_genes or self._prompt_builder.compute_mean_global_genes(
+            query.baseline_expression, mean_shift, query.gene_names, top_k=1000
         )
         prompt = self._prompt_builder.build_prompt(
             intervention_class=query.intervention_class,
@@ -131,6 +135,7 @@ class HuggingFaceCellGemmaBackend(CellGemmaBackend):
             cell_context=query.cell_context,
             source_genes=source_genes,
             mean_global_genes=mean_global_genes,
+            combinatorial_targets=query.combinatorial_targets,
         )
         return prompt, mean_shift
 

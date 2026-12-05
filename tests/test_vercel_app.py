@@ -5,9 +5,11 @@ from __future__ import annotations
 import builtins
 import importlib
 import sys
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from typing import Any
 
+import httpx
 import pytest
 from api.index import TEMPLATE_PATH, app
 from fastapi.testclient import TestClient
@@ -28,7 +30,7 @@ def test_vercel_editorial_ui_and_health() -> None:
     assert res_health.status_code == 200
     payload = res_health.json()
     assert payload["status"] == "ok"
-    assert payload["version"] == "0.2.1"
+    assert payload["version"] == "0.2.2"
     assert payload["backend"] == "mock"
     assert "thyroid_gpnmb" in payload["tasks"]
 
@@ -54,7 +56,7 @@ def test_vercel_simulate_contract_ppo_random_and_manual() -> None:
     )
     assert r_manual.status_code == 200
     d_manual = r_manual.json()
-    assert d_manual["version"] == "0.2.1"
+    assert d_manual["version"] == "0.2.2"
     assert d_manual["backend"] == "mock"
     assert d_manual["true_cell_line"] == "B-CPAP"
     assert d_manual["final_gpnmb_fc"] >= 2.0
@@ -124,3 +126,171 @@ def test_minimal_environment_without_heavy_optional_packages(
     )
     assert resp.status_code == 200
     assert Path(api_mod.TEMPLATE_PATH).exists()
+
+
+def test_vercel_health_degraded_llamacpp_reuse_and_auth(monkeypatch: pytest.MonkeyPatch) -> None:
+    import api.index as api_mod
+
+    client = TestClient(api_mod.app)
+
+    # 1. Unreachable CELLGEMMA_SERVER_URL surfaces degraded status on /api/health
+    monkeypatch.setenv("CELLGEMMA_SERVER_URL", "http://127.0.0.1:9")
+    monkeypatch.setenv("CELLGEMMA_API_KEY", "test-secret-key")
+
+    class _UnreachableClient:
+        def __init__(self, **_kwargs: Any) -> None:
+            pass
+
+        def get(self, _path: str) -> httpx.Response:
+            raise httpx.ConnectError("connection refused")
+
+        def close(self) -> None:
+            pass
+
+    monkeypatch.setattr(httpx, "Client", _UnreachableClient)
+    degraded_res = client.get("/api/health")
+    assert degraded_res.status_code == 200
+    degraded_data = degraded_res.json()
+    assert degraded_data["status"] == "degraded"
+    assert degraded_data["backend"] == "mock"
+    assert degraded_data["backend_degraded"] is True
+
+    # 2. Reachable CELLGEMMA_SERVER_URL reuses module-level client and sends Bearer header
+    created_clients: list[dict[str, Any]] = []
+
+    class _HealthyClient:
+        def __init__(self, **kwargs: Any) -> None:
+            created_clients.append(kwargs)
+
+        def get(self, path: str) -> httpx.Response:
+            assert path == "/health"
+            return httpx.Response(200, json={"status": "ok"})
+
+        def close(self) -> None:
+            pass
+
+    monkeypatch.setenv("CELLGEMMA_SERVER_URL", "http://127.0.0.1:18080")
+    monkeypatch.setattr(httpx, "Client", _HealthyClient)
+    ok_res_1 = client.get("/api/health")
+    ok_res_2 = client.get("/api/health")
+    assert ok_res_1.json()["status"] == "ok"
+    assert ok_res_1.json()["backend"] == "llamacpp"
+    assert ok_res_2.json()["backend_degraded"] is False
+    assert len(created_clients) == 1
+    assert created_clients[0]["headers"]["Authorization"] == "Bearer test-secret-key"
+
+    # Cleanup cached backend before leaving test
+    if api_mod._LLAMACPP_BACKEND_CACHE is not None:
+        api_mod._LLAMACPP_BACKEND_CACHE[2].close()
+        api_mod._LLAMACPP_BACKEND_CACHE = None
+
+
+def test_vercel_ppo_cache_key_thread_safety_pretrained_and_xss_guards(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    import api.index as api_mod
+
+    from cellgym.agents.baseline_ppo import BaselinePPOAgent
+
+    api_mod._PPO_CACHE.clear()
+    api_mod._PRETRAINED_TEMPLATE_CACHE.clear()
+    client = TestClient(api_mod.app)
+
+    # 0. Default POST /api/simulate hits bundled api/weights/*.npz without calling train()
+    train_calls = {"count": 0}
+    orig_train = BaselinePPOAgent.train
+
+    def counted_train(self: BaselinePPOAgent, total_episodes: int = 40, *, seed: int = 42) -> list[float]:
+        train_calls["count"] += 1
+        return orig_train(self, total_episodes=total_episodes, seed=seed)
+
+    monkeypatch.delenv("CELLGEMMA_PPO_WEIGHTS_DIR", raising=False)
+    monkeypatch.setattr(BaselinePPOAgent, "train", counted_train)
+    r_bundled = client.post(
+        "/api/simulate",
+        json={"task": "thyroid_gpnmb", "cell_line": "B-CPAP", "agent": "ppo", "seed": 42, "max_steps": 6},
+    )
+    assert r_bundled.status_code == 200
+    assert train_calls["count"] == 0
+
+    r_tpc1 = client.post(
+        "/api/simulate",
+        json={"task": "thyroid_gpnmb", "cell_line": "TPC-1", "agent": "ppo", "seed": 44, "max_steps": 6},
+    )
+    assert r_tpc1.status_code == 200
+    assert train_calls["count"] == 0
+    tpc1_body = r_tpc1.json()
+    assert tpc1_body["task_solved"] is True
+    assert len(tpc1_body["steps"]) >= 2
+    assert tpc1_body["steps"][0]["assay"] != "VIABILITY_ONLY"
+    assert tpc1_body["steps"][-1]["action"] == "DECLARE_RESISTANT"
+
+    # Restore train and disable pretrained weights dir to exercise _PPO_CACHE fallback path
+    monkeypatch.setattr(BaselinePPOAgent, "train", orig_train)
+    monkeypatch.setenv("CELLGEMMA_PPO_WEIGHTS_DIR", "none")
+
+    # 1. Cache key includes max_steps and backend_name
+    r2 = client.post(
+        "/api/simulate",
+        json={"task": "thyroid_gpnmb", "cell_line": "B-CPAP", "agent": "ppo", "seed": 42, "max_steps": 2},
+    )
+    r5 = client.post(
+        "/api/simulate",
+        json={"task": "thyroid_gpnmb", "cell_line": "B-CPAP", "agent": "ppo", "seed": 42, "max_steps": 5},
+    )
+    assert r2.status_code == 200 and r5.status_code == 200
+    assert ("thyroid_gpnmb", "B-CPAP", 42, 2, "mock") in api_mod._PPO_CACHE
+    assert ("thyroid_gpnmb", "B-CPAP", 42, 5, "mock") in api_mod._PPO_CACHE
+
+    # 2. Concurrent PPO simulations execute safely without sharing mutable rng/env
+    def _run_sim(_idx: int) -> int:
+        res = client.post(
+            "/api/simulate",
+            json={"task": "thyroid_gpnmb", "cell_line": "B-CPAP", "agent": "ppo", "seed": 42, "max_steps": 2},
+        )
+        return res.status_code
+
+    with ThreadPoolExecutor(max_workers=4) as pool:
+        statuses = list(pool.map(_run_sim, range(6)))
+    assert statuses == [200] * 6
+
+    # 3. Pre-trained .npz weights bypass synchronous training
+    env = api_mod._build_env(
+        task_name="thyroid_gpnmb",
+        cell_line="B-CPAP",
+        max_steps=3,
+        backend=api_mod.MockCellGemmaBackend(),
+    )
+    agent = BaselinePPOAgent(env, config=api_mod._build_ppo_config(42))
+    weights_path = agent.save_weights(tmp_path / "thyroid_gpnmb_B-CPAP.npz")
+    assert weights_path.exists()
+
+    monkeypatch.setenv("CELLGEMMA_PPO_WEIGHTS_DIR", str(tmp_path))
+    monkeypatch.setattr(
+        BaselinePPOAgent,
+        "train",
+        lambda *_args, **_kwargs: (_ for _ in ()).throw(AssertionError("Should not train when .npz exists")),
+    )
+    r_pre = client.post(
+        "/api/simulate",
+        json={"task": "thyroid_gpnmb", "cell_line": "B-CPAP", "agent": "ppo", "seed": 11, "max_steps": 3},
+    )
+    assert r_pre.status_code == 200
+
+    # 4. XSS compound strings are rejected by Pydantic & UI uses safe DOM rendering
+    r_xss = client.post(
+        "/api/simulate",
+        json={
+            "task": "thyroid_gpnmb",
+            "cell_line": "B-CPAP",
+            "agent": "manual",
+            "max_steps": 1,
+            "manual_action": {"compound": "<script>alert(1)</script>", "dosage": 1.0, "assay": "TARGETED_PANEL_50"},
+        },
+    )
+    assert r_xss.status_code == 422
+
+    html = TEMPLATE_PATH.read_text(encoding="utf-8")
+    assert ".innerHTML=" not in html
+    assert "dosageSelect.disabled=isDeclare" in html
+    assert "assaySelect.disabled=isDeclare" in html

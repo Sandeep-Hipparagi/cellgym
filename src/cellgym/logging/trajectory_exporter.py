@@ -55,9 +55,16 @@ class TrajectoryExporter:
         terminated: bool,
         truncated: bool,
         info: dict[str, Any],
+        state: CellPopulationState | None = None,
     ) -> None:
         """Record a single BioLabEnv step for tabular and single-cell/population export."""
-        state: CellPopulationState = info["latent_state"]
+        resolved_state: CellPopulationState | None = state or info.get("latent_state")
+        if resolved_state is None:
+            raise KeyError(
+                "TrajectoryExporter.record_step requires 'state' or info['latent_state'] "
+                "(pass BioLabEnv(include_latent_state_in_info=True) or state=env.state)."
+            )
+        state = resolved_state
         receipt = info["budget_receipt"]
         ood = info["ood_assessment"]
         assay_out = info["assay_output"]

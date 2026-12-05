@@ -68,10 +68,16 @@ class BioLabEnv(gym.Env[dict[str, Any], dict[str, Any]]):
         task: BaseTask | None = None,
         catalog: TargetCatalog | None = None,
         render_mode: str | None = None,
+        include_latent_state_in_info: bool | None = None,
     ) -> None:
         super().__init__()
         self.config = config or CellGymConfig()
         self.render_mode = render_mode
+        self.include_latent_state_in_info = (
+            self.config.environment.include_latent_state_in_info
+            if include_latent_state_in_info is None
+            else bool(include_latent_state_in_info)
+        )
         self.gene_names = tuple(build_gene_universe(self.config.environment.n_genes))
         self.obs_dim = min(self.config.environment.observed_panel_size, len(self.gene_names))
         self.max_steps = self.config.environment.max_steps
@@ -127,9 +133,19 @@ class BioLabEnv(gym.Env[dict[str, Any], dict[str, Any]]):
         )
 
         self._state: CellPopulationState | None = None
-        self._step_seed: int = self.config.environment.seed
+        self._episode_seed: int = self.config.environment.seed
+        self._episode_counter: int = 0
         self._last_assay_output: AssayOutput | None = None
         self._last_uncertainty: tuple[float, float] = (0.0, 0.0)
+
+    def _spawn_step_seeds(self, step_index: int) -> tuple[int, int]:
+        """Derive collision-free transition and assay seeds from SeedSequence."""
+        seq = np.random.SeedSequence([self._episode_seed, int(step_index)])
+        trans_seq, noise_seq = seq.spawn(2)
+        return (
+            int(trans_seq.generate_state(1, dtype=np.uint32)[0]),
+            int(noise_seq.generate_state(1, dtype=np.uint32)[0]),
+        )
 
     @property
     def state(self) -> CellPopulationState:
@@ -145,6 +161,16 @@ class BioLabEnv(gym.Env[dict[str, Any], dict[str, Any]]):
             else _INTERVENTION_ORDER[int(intervention_type)]
         )
         return list(self._class_index_map[ic])
+
+    def get_valid_target_mask(self, intervention_type: int | InterventionClass) -> NDArray[np.bool_]:
+        """Return boolean mask over ``TargetCatalog`` indices valid for ``intervention_type``."""
+        mask = np.zeros(len(self.catalog), dtype=np.bool_)
+        indices = self.valid_target_indices(intervention_type)
+        if indices:
+            mask[indices] = True
+        else:
+            mask[0] = True
+        return mask
 
     def get_allowed_intervention_mask(self) -> NDArray[np.bool_]:
         """Return boolean mask over ``_INTERVENTION_ORDER`` allowed by the active task."""
@@ -209,8 +235,13 @@ class BioLabEnv(gym.Env[dict[str, Any], dict[str, Any]]):
         options: dict[str, Any] | None = None,
     ) -> tuple[dict[str, Any], dict[str, Any]]:
         super().reset(seed=seed)
-        effective_seed = self.config.environment.seed if seed is None else int(seed)
-        self._step_seed = effective_seed
+        if seed is None:
+            self._episode_counter += 1
+            ep_seq = np.random.SeedSequence([self.config.environment.seed, self._episode_counter])
+            effective_seed = int(ep_seq.generate_state(1, dtype=np.uint32)[0])
+        else:
+            effective_seed = int(seed)
+        self._episode_seed = effective_seed
 
         baseline = self.task.baseline_profile
         if options and "cell_line" in options:
@@ -236,12 +267,15 @@ class BioLabEnv(gym.Env[dict[str, Any], dict[str, Any]]):
         if options and "initial_assay" in options:
             initial_assay = AssayReadoutType(int(options["initial_assay"]))
 
+        reset_noise_seed = int(
+            np.random.SeedSequence([effective_seed, 0]).generate_state(1, dtype=np.uint32)[0]
+        )
         assay_out = self.noise_injector.measure(
             self._state,
             initial_assay,
             observed_panel_size=self.obs_dim,
             batch_id=0,
-            seed=effective_seed,
+            seed=reset_noise_seed,
         )
         if initial_assay != AssayReadoutType.VIABILITY_ONLY:
             self._state.assays_run.append(initial_assay.name.lower())
@@ -259,8 +293,9 @@ class BioLabEnv(gym.Env[dict[str, Any], dict[str, Any]]):
             "assays_run": list(self._state.assays_run),
             "protocol_violation": False,
             "declared_resistant": False,
-            "latent_state": self._state.clone(),
         }
+        if self.include_latent_state_in_info:
+            info["latent_state"] = self._state.clone()
         if "gpnmb_delta" in task_metrics:
             info["gpnmb_delta"] = task_metrics["gpnmb_delta"]
         if "car_t_killing_efficiency" in task_metrics:
@@ -272,7 +307,6 @@ class BioLabEnv(gym.Env[dict[str, Any], dict[str, Any]]):
         action: dict[str, Any],
     ) -> tuple[dict[str, Any], float, bool, bool, dict[str, Any]]:
         prev_state = self.state
-        self._step_seed += 1
 
         int_idx = int(action["intervention_type"]) % len(_INTERVENTION_ORDER)
         raw_target = action["target_id_or_smiles"]
@@ -347,8 +381,9 @@ class BioLabEnv(gym.Env[dict[str, Any], dict[str, Any]]):
                 "assay_output": last_assay,
                 "primary_prompt": "",
                 "ranked_residuals": (),
-                "latent_state": prev_state.clone(),
             }
+            if self.include_latent_state_in_info:
+                info_violation["latent_state"] = prev_state.clone()
             if "gpnmb_delta" in task_metrics:
                 info_violation["gpnmb_delta"] = task_metrics["gpnmb_delta"]
             if "car_t_killing_efficiency" in task_metrics:
@@ -426,8 +461,9 @@ class BioLabEnv(gym.Env[dict[str, Any], dict[str, Any]]):
                 "assay_output": last_assay,
                 "primary_prompt": "",
                 "ranked_residuals": (),
-                "latent_state": next_state.clone(),
             }
+            if self.include_latent_state_in_info:
+                info_decl["latent_state"] = next_state.clone()
             if "gpnmb_delta" in task_metrics:
                 info_decl["gpnmb_delta"] = task_metrics["gpnmb_delta"]
             if "car_t_killing_efficiency" in task_metrics:
@@ -438,6 +474,7 @@ class BioLabEnv(gym.Env[dict[str, Any], dict[str, Any]]):
             target_spec, dosage_val, assay_type
         )
         receipt = self.budget_manager.charge(target_spec, dosage_val, assay_type)
+        trans_seed, noise_seed = self._spawn_step_seeds(self.budget_manager.step_count)
 
         transition = self.transition_engine.step(
             prev_state,
@@ -445,14 +482,15 @@ class BioLabEnv(gym.Env[dict[str, Any], dict[str, Any]]):
             dosage_val,
             duration_hours=inc_hours + assay_hours,
             step_index=self.budget_manager.step_count,
-            seed=self._step_seed,
+            seed=trans_seed,
         )
         next_state = transition.next_state
         if assay_type != AssayReadoutType.VIABILITY_ONLY:
             next_state.assays_run.append(assay_type.name.lower())
         pre_metrics = self.task.evaluate_state(next_state)
         if (
-            target_spec.intervention_class == InterventionType.SMALL_MOLECULE
+            assay_type != AssayReadoutType.VIABILITY_ONLY
+            and target_spec.intervention_class == InterventionType.SMALL_MOLECULE
             and pre_metrics.get("gpnmb_fold_change", 1.0) >= 2.0
             and pre_metrics.get("car_t_killing_efficiency", 1.0) < 0.30
         ):
@@ -472,7 +510,7 @@ class BioLabEnv(gym.Env[dict[str, Any], dict[str, Any]]):
             assay_type,
             observed_panel_size=self.obs_dim,
             batch_id=next_state.passage_number,
-            seed=self._step_seed * 17,
+            seed=noise_seed,
         )
         self._last_assay_output = assay_out
 
@@ -524,8 +562,9 @@ class BioLabEnv(gym.Env[dict[str, Any], dict[str, Any]]):
             "assay_output": assay_out,
             "primary_prompt": transition.primary_prediction.prompt,
             "ranked_residuals": transition.primary_prediction.ranked_residuals,
-            "latent_state": next_state.clone(),
         }
+        if self.include_latent_state_in_info:
+            info["latent_state"] = next_state.clone()
         if "gpnmb_delta" in task_metrics:
             info["gpnmb_delta"] = task_metrics["gpnmb_delta"]
         if "car_t_killing_efficiency" in task_metrics:

@@ -15,7 +15,7 @@ from cellgym.logging import TrajectoryExporter
 
 def main() -> None:
     config = load_config(task_name="sensitization", noise_name="scrna_realistic")
-    env = BioLabEnv(config=config)
+    env = BioLabEnv(config=config, include_latent_state_in_info=True)
     exporter = TrajectoryExporter(task_name=config.task.name)
 
     _obs, info = env.reset(seed=42)

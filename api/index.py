@@ -4,11 +4,14 @@ from __future__ import annotations
 
 import os
 import sys
+import threading
 from pathlib import Path
 from typing import Any, Literal
 
+import numpy as np
 from fastapi import FastAPI, HTTPException
 from fastapi.responses import HTMLResponse
+from numpy.typing import NDArray
 from pydantic import BaseModel, Field
 
 ROOT_DIR = Path(__file__).resolve().parent.parent
@@ -31,17 +34,31 @@ from cellgym.envs.biolab_env import BioLabEnv  # noqa: E402
 from cellgym.types import InterventionType  # noqa: E402
 
 TEMPLATE_PATH = Path(__file__).resolve().parent / "templates" / "index.html"
+DEFAULT_WEIGHTS_DIR = Path(__file__).resolve().parent / "weights"
+_CACHED_TEMPLATE_HTML: str | None = (
+    TEMPLATE_PATH.read_text(encoding="utf-8") if TEMPLATE_PATH.exists() else None
+)
 
 app = FastAPI(
     title="cellgym — CellGemma RL Virtual Lab",
-    version=getattr(cellgym, "__version__", "0.2.1"),
+    version=getattr(cellgym, "__version__", "0.2.2"),
 )
 
-_PPO_CACHE: dict[tuple[str, str, int], BaselinePPOAgent] = {}
+_PPO_LOCK = threading.Lock()
+_PPO_CACHE: dict[tuple[str, str, int, int, str], dict[str, NDArray[np.float32]]] = {}
+_PRETRAINED_TEMPLATE_CACHE: dict[Path, BaselinePPOAgent] = {}
+
+_BACKEND_LOCK = threading.Lock()
+_LLAMACPP_BACKEND_CACHE: tuple[str, str | None, LlamaCppCellGemmaBackend] | None = None
 
 
 class ManualActionSpec(BaseModel):
-    compound: str = Field(default="NVP-BHG712")
+    compound: str = Field(
+        default="NVP-BHG712",
+        min_length=1,
+        max_length=128,
+        pattern=r"^[A-Za-z0-9@+\-\[\]()=#$./\\%_:]+$",
+    )
     dosage: float = Field(default=1.0, ge=0.0, le=100.0)
     assay: Literal[
         "VIABILITY_ONLY",
@@ -87,16 +104,41 @@ class SimulateResponse(BaseModel):
     steps: list[StepTrace]
 
 
-def _build_backend() -> tuple[CellGemmaBackend, str]:
+def _get_llamacpp_backend(server_url: str, api_key: str | None) -> LlamaCppCellGemmaBackend:
+    """Reuse a module-level LlamaCppCellGemmaBackend per (server_url, api_key)."""
+    global _LLAMACPP_BACKEND_CACHE
+    with _BACKEND_LOCK:
+        if _LLAMACPP_BACKEND_CACHE is not None:
+            cached_url, cached_key, cached_backend = _LLAMACPP_BACKEND_CACHE
+            if cached_url == server_url and cached_key == api_key:
+                return cached_backend
+            cached_backend.close()
+        backend = LlamaCppCellGemmaBackend(
+            LlamaCppConfig(
+                base_url=server_url,
+                n_predict=1024,
+                timeout_seconds=30.0,
+                api_key=api_key,
+            )
+        )
+        _LLAMACPP_BACKEND_CACHE = (server_url, api_key, backend)
+        return backend
+
+
+def _build_backend() -> tuple[CellGemmaBackend, str, str | None]:
     """Use remote llama-server if CELLGEMMA_SERVER_URL is configured; else mock."""
     server_url = os.getenv("CELLGEMMA_SERVER_URL", "").strip()
     if server_url:
-        backend = LlamaCppCellGemmaBackend(
-            LlamaCppConfig(base_url=server_url, n_predict=1024, timeout_seconds=30.0)
-        )
+        api_key = os.getenv("CELLGEMMA_API_KEY", "").strip() or None
+        backend = _get_llamacpp_backend(server_url, api_key)
         if backend.health_check():
-            return backend, "llamacpp"
-    return MockCellGemmaBackend(), "mock"
+            return backend, "llamacpp", None
+        return (
+            MockCellGemmaBackend(),
+            "mock",
+            "CELLGEMMA_SERVER_URL is configured but unreachable; using mock fallback.",
+        )
+    return MockCellGemmaBackend(), "mock", None
 
 
 def _build_env(
@@ -119,42 +161,83 @@ def _build_env(
     return BioLabEnv(config=cfg, backend=backend)
 
 
+def _build_ppo_config(seed: int) -> PPOConfig:
+    return PPOConfig(
+        hidden_dim=32,
+        learning_rate=2e-3,
+        entropy_coef=0.05,
+        ppo_epochs=2,
+        batch_episodes=4,
+        seed=seed,
+    )
+
+
+def _find_pretrained_ppo_weights(task_name: str, cell_line: str) -> Path | None:
+    env_dir = os.getenv("CELLGEMMA_PPO_WEIGHTS_DIR")
+    if env_dir is not None:
+        cleaned = env_dir.strip()
+        if not cleaned or cleaned.lower() == "none":
+            return None
+        weights_dir = Path(cleaned)
+    else:
+        weights_dir = DEFAULT_WEIGHTS_DIR
+    if not weights_dir.is_dir():
+        return None
+    for filename in (f"{task_name}_{cell_line}.npz", f"{task_name}.npz"):
+        candidate = weights_dir / filename
+        if candidate.is_file():
+            return candidate
+    return None
+
+
 def _get_trained_ppo(
     *,
     task_name: str,
     cell_line: str,
     seed: int,
     backend: CellGemmaBackend,
+    backend_name: str,
     max_steps: int,
+    eval_env: BioLabEnv,
 ) -> BaselinePPOAgent:
-    cache_key = (task_name, cell_line, seed)
-    if cache_key in _PPO_CACHE:
-        return _PPO_CACHE[cache_key]
+    """Return a request-isolated PPO agent loaded with pretrained or cached weights."""
+    ppo_cfg = _build_ppo_config(seed)
+    pretrained_path = _find_pretrained_ppo_weights(task_name, cell_line)
+    if pretrained_path is not None:
+        with _PPO_LOCK:
+            template = _PRETRAINED_TEMPLATE_CACHE.get(pretrained_path)
+            if template is None:
+                template = BaselinePPOAgent(eval_env, config=ppo_cfg)
+                template.load_weights_file(pretrained_path)
+                _PRETRAINED_TEMPLATE_CACHE[pretrained_path] = template
+        return template.fork_for_env(eval_env, seed=seed)
 
-    train_env = _build_env(
-        task_name=task_name,
-        cell_line=cell_line,
-        max_steps=max_steps,
-        backend=backend,
-        n_cells=8,
-        n_rollouts=1,
-    )
-    ppo = BaselinePPOAgent(
-        train_env,
-        config=PPOConfig(
-            hidden_dim=32,
-            learning_rate=2e-3,
-            entropy_coef=0.05,
-            ppo_epochs=2,
-            batch_episodes=4,
-            seed=seed,
-        ),
-    )
-    ppo.train(total_episodes=16, seed=seed)
-    if len(_PPO_CACHE) >= 16:
-        _PPO_CACHE.clear()
-    _PPO_CACHE[cache_key] = ppo
-    return ppo
+    cache_key = (task_name, cell_line, seed, max_steps, backend_name)
+    with _PPO_LOCK:
+        weights = _PPO_CACHE.get(cache_key)
+        if weights is None:
+            # Avoid blocking serverless timeouts by training surrogate priors on Mock when live HTTP backend is active
+            train_backend: CellGemmaBackend = (
+                MockCellGemmaBackend() if backend_name == "llamacpp" else backend
+            )
+            train_env = _build_env(
+                task_name=task_name,
+                cell_line=cell_line,
+                max_steps=max_steps,
+                backend=train_backend,
+                n_cells=8,
+                n_rollouts=1,
+            )
+            trainer = BaselinePPOAgent(train_env, config=ppo_cfg)
+            trainer.train(total_episodes=16, seed=seed)
+            weights = trainer.export_weights()
+            if len(_PPO_CACHE) >= 32:
+                _PPO_CACHE.pop(next(iter(_PPO_CACHE)))
+            _PPO_CACHE[cache_key] = weights
+
+    request_agent = BaselinePPOAgent(eval_env, config=ppo_cfg)
+    request_agent.load_weights(weights)
+    return request_agent
 
 
 def _format_dosage(target_id: str, dosage_norm: float, env: BioLabEnv) -> str:
@@ -178,25 +261,29 @@ def _format_outcome_label(info: dict[str, Any], solved: bool) -> str:
 
 @app.get("/", response_class=HTMLResponse)
 def index() -> HTMLResponse:
-    if not TEMPLATE_PATH.exists():
+    if _CACHED_TEMPLATE_HTML is None:
         raise HTTPException(status_code=500, detail="UI template not found.")
-    return HTMLResponse(TEMPLATE_PATH.read_text(encoding="utf-8"))
+    return HTMLResponse(_CACHED_TEMPLATE_HTML)
 
 
 @app.get("/api/health")
 def health() -> dict[str, Any]:
-    _, backend_name = _build_backend()
-    return {
-        "status": "ok",
-        "version": getattr(cellgym, "__version__", "0.2.1"),
+    _, backend_name, degraded_reason = _build_backend()
+    payload: dict[str, Any] = {
+        "status": "degraded" if degraded_reason else "ok",
+        "version": getattr(cellgym, "__version__", "0.2.2"),
         "backend": backend_name,
+        "backend_degraded": degraded_reason is not None,
         "tasks": ["thyroid_gpnmb", "sensitization", "pathway_discovery"],
     }
+    if degraded_reason:
+        payload["detail"] = degraded_reason
+    return payload
 
 
 @app.post("/api/simulate", response_model=SimulateResponse)
 def simulate(req: SimulateRequest) -> SimulateResponse:
-    backend, backend_name = _build_backend()
+    backend, backend_name, _ = _build_backend()
     env = _build_env(
         task_name=req.task,
         cell_line=req.cell_line,
@@ -215,7 +302,9 @@ def simulate(req: SimulateRequest) -> SimulateResponse:
             cell_line=req.cell_line,
             seed=req.seed,
             backend=backend,
+            backend_name=backend_name,
             max_steps=req.max_steps,
+            eval_env=env,
         )
     elif req.agent == "random":
         rand_policy = RandomAgent(env, seed=req.seed)
@@ -300,7 +389,7 @@ def simulate(req: SimulateRequest) -> SimulateResponse:
     task_solved = bool(info.get("task_solved", False))
 
     return SimulateResponse(
-        version=getattr(cellgym, "__version__", "0.2.1"),
+        version=getattr(cellgym, "__version__", "0.2.2"),
         backend=backend_name,
         cohort_requested=req.cell_line,
         true_cell_line=str(info.get("true_cell_line", req.cell_line)),

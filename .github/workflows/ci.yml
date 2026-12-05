@@ -30,13 +30,13 @@ jobs:
           pip install -e ".[dev,gguf]"
 
       - name: Run Ruff linter
-        run: ruff check src tests examples
+        run: ruff check src tests examples api
 
       - name: Run MyPy strict type checker
-        run: mypy src
+        run: mypy src api examples
 
-      - name: Run Pytest suite
-        run: pytest -v
+      - name: Run Pytest suite with coverage
+        run: pytest --cov=cellgym --cov=api --cov-report=term-missing -v
 
       - name: Run end-to-end mock quickstart smoke check
         run: python examples/mock_quickstart.py

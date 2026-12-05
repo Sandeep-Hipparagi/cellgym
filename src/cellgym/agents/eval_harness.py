@@ -83,6 +83,7 @@ def evaluate_agent(
                     terminated=terminated,
                     truncated=truncated,
                     info=info,
+                    state=info.get("latent_state") or env.state,
                 )
             ep_ret += float(reward)
             ep_steps += 1
@@ -92,7 +93,13 @@ def evaluate_agent(
 
         returns.append(ep_ret)
         successes.append(1.0 if last_info.get("task_solved", False) else 0.0)
-        viabilities.append(float(last_info["latent_state"].viability))
+        latent_state = last_info.get("latent_state")
+        final_viab = (
+            float(latent_state.viability)
+            if latent_state is not None
+            else float(env.state.viability)
+        )
+        viabilities.append(final_viab)
         steps_list.append(ep_steps)
         budgets.append(float(last_info["budget_receipt"].remaining_budget_usd))
 

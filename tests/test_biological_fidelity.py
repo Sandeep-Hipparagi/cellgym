@@ -142,3 +142,26 @@ def test_lab_budget_manager_charges_and_exhausts() -> None:
     assert r1.total_cost_usd > 1500.0
     assert r1.budget_exhausted is True
     assert r1.remaining_budget_usd == pytest.approx(0.0)
+
+
+def test_zero_dose_active_drug_has_zero_effect_while_dmso_washes_out() -> None:
+    genes = build_gene_universe(256)
+    state = CellPopulationState.from_baseline("melanoma_braf_resistant", genes, n_cells=16, seed=9)
+    catalog = TargetCatalog()
+    transition = CellGemmaTransition(MockCellGemmaBackend(), n_rollouts=1)
+
+    bortezomib = catalog.resolve("bortezomib")
+    zero_res = transition.step(
+        state, bortezomib, dosage_normalized=0.0, duration_hours=24.0, step_index=1, seed=1
+    )
+    assert np.allclose(zero_res.next_state.cell_expressions, state.cell_expressions)
+    assert np.allclose(zero_res.applied_lfc_mean, 0.0)
+
+    dmso = catalog.resolve("dmso_vehicle")
+    stressed_state = state.clone()
+    stressed_state.viability = 0.75
+    stressed_state.stress_load = 0.5
+    wash_res = transition.step(
+        stressed_state, dmso, dosage_normalized=0.01, duration_hours=24.0, step_index=2, seed=2
+    )
+    assert wash_res.next_state.viability > stressed_state.viability

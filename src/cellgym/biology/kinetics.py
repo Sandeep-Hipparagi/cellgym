@@ -115,7 +115,9 @@ class CellGemmaTransition:
                 stress_delta=0.0,
             )
 
-        rng = np.random.default_rng(seed)
+        step_seq = np.random.SeedSequence([int(seed), int(step_index)])
+        rng = np.random.default_rng(step_seq)
+        rollout_base_seed = int(step_seq.generate_state(1, dtype=np.uint32)[0])
         physical_dose = max(0.0, dosage_normalized) * target.max_physiological_dose
         dosage_display = f"{physical_dose:.2f} {target.unit}"
 
@@ -136,7 +138,7 @@ class CellGemmaTransition:
         ensemble = self.backend.predict_stochastic_ensemble(
             query,
             n_rollouts=self.n_rollouts,
-            base_seed=seed * 100,
+            base_seed=rollout_base_seed,
         )
         primary = ensemble[0]
 
@@ -173,9 +175,12 @@ class CellGemmaTransition:
         ).astype(np.float32)
 
         raw_lfc = primary.decoded.lfc_vector
-        if target.target_id == "dmso_vehicle" or dosage_normalized <= 0.02:
+        if target.target_id == "dmso_vehicle":
             # Washout: subtle partial reversion toward baseline + stress recovery
             effective_scale = 0.15
+        elif dosage_normalized <= 0.02:
+            # Zero / sub-threshold dose on an active drug induces no perturbation
+            effective_scale = 0.0
 
         scaled_deltas = (
             subclone_sensitivity[:, None] * raw_lfc[None, :] * np.float32(effective_scale)

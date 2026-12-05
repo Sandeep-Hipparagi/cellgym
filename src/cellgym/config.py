@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from importlib import resources
+from importlib.resources.abc import Traversable
 from pathlib import Path
 from typing import Any, Literal
 
@@ -102,6 +104,7 @@ class EnvironmentConfig(BaseModel):
     max_steps: int = Field(default=12, ge=1, le=200)
     min_viability: float = Field(default=0.05, ge=0.0, lt=1.0)
     seed: int = 42
+    include_latent_state_in_info: bool = False
 
     @field_validator("observed_panel_size")
     @classmethod
@@ -131,6 +134,25 @@ def load_yaml(path: str | Path) -> dict[str, Any]:
     return data
 
 
+def _load_yaml_node(node: Path | Traversable) -> dict[str, Any]:
+    """Load a YAML mapping from a Path or importlib.resources Traversable."""
+    raw_text = node.read_text(encoding="utf-8")
+    data = yaml.safe_load(raw_text) or {}
+    if not isinstance(data, dict):
+        raise ValueError(f"Expected YAML mapping at {node}, got {type(data).__name__}.")
+    return data
+
+
+def _resolve_configs_root() -> Traversable:
+    """Resolve canonical packaged ``src/cellgym/configs`` via importlib.resources."""
+    pkg_configs = resources.files("cellgym").joinpath("configs")
+    if pkg_configs.is_dir():
+        return pkg_configs
+    raise FileNotFoundError(
+        "Unable to locate packaged CellGym YAML configuration directory (cellgym/configs)."
+    )
+
+
 def load_config(
     config_path: str | Path | None = None,
     *,
@@ -138,17 +160,17 @@ def load_config(
     noise_name: str | None = None,
     budget_name: str | None = None,
 ) -> CellGymConfig:
-    """Load a CellGymConfig from YAML files, resolving defaults cleanly."""
+    """Load a CellGymConfig from packaged or custom YAML files."""
     if config_path is None:
-        base_dir = Path(__file__).resolve().parents[2] / "configs"
-        if not base_dir.exists():
-            return CellGymConfig()
-        root_path = base_dir / "config.yaml"
+        base_node: Path | Traversable = _resolve_configs_root()
+        root_node = base_node.joinpath("config.yaml")
+        raw_root: dict[str, Any] = _load_yaml_node(root_node) if root_node.is_file() else {}
     else:
         root_path = Path(config_path)
-        base_dir = root_path.parent
-
-    raw_root: dict[str, Any] = load_yaml(root_path) if root_path.exists() else {}
+        if not root_path.is_file():
+            raise FileNotFoundError(f"Config file not found: {root_path}")
+        base_node = root_path.parent
+        raw_root = load_yaml(root_path)
 
     defaults_map: dict[str, str] = {}
     for entry in raw_root.get("defaults", []):
@@ -160,21 +182,29 @@ def load_config(
     resolved_noise = noise_name or defaults_map.get("noise", "scrna_realistic")
     resolved_budget = budget_name or defaults_map.get("budgets", "standard_lab")
 
-    task_data = (
-        load_yaml(base_dir / "tasks" / f"{resolved_task}.yaml")
-        if (base_dir / "tasks" / f"{resolved_task}.yaml").exists()
-        else {}
-    )
-    noise_data = (
-        load_yaml(base_dir / "noise" / f"{resolved_noise}.yaml")
-        if (base_dir / "noise" / f"{resolved_noise}.yaml").exists()
-        else {}
-    )
-    budget_data = (
-        load_yaml(base_dir / "budgets" / f"{resolved_budget}.yaml")
-        if (base_dir / "budgets" / f"{resolved_budget}.yaml").exists()
-        else {}
-    )
+    task_node = base_node.joinpath("tasks", f"{resolved_task}.yaml")
+    if task_node.is_file():
+        task_data = _load_yaml_node(task_node)
+    elif task_name is not None:
+        raise FileNotFoundError(f"Task config {task_name!r} not found at {task_node}.")
+    else:
+        task_data = {}
+
+    noise_node = base_node.joinpath("noise", f"{resolved_noise}.yaml")
+    if noise_node.is_file():
+        noise_data = _load_yaml_node(noise_node)
+    elif noise_name is not None:
+        raise FileNotFoundError(f"Noise config {noise_name!r} not found at {noise_node}.")
+    else:
+        noise_data = {}
+
+    budget_node = base_node.joinpath("budgets", f"{resolved_budget}.yaml")
+    if budget_node.is_file():
+        budget_data = _load_yaml_node(budget_node)
+    elif budget_name is not None:
+        raise FileNotFoundError(f"Budget config {budget_name!r} not found at {budget_node}.")
+    else:
+        budget_data = {}
 
     env_data = dict(raw_root.get("environment", {}))
     if "max_steps" in task_data:

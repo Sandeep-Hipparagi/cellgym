@@ -52,6 +52,7 @@ class LlamaCppConfig:
     timeout_seconds: float = 120.0
     max_retries: int = 2
     model_repo: str = RECOMMENDED_GGUF_REPO
+    api_key: str | None = None
 
     def __post_init__(self) -> None:
         if not (1 <= self.n_predict <= 8192):
@@ -106,6 +107,7 @@ class LlamaCppCellGemmaBackend(CellGemmaBackend):
         self._decoder = decoder or RankDecayExpressionDecoder()
         self._prompt_builder = prompt_builder or CellGemmaPromptBuilder()
         self._http_client = http_client
+        self._owns_client = http_client is None
 
     @property
     def config(self) -> CellGemmaInferenceConfig:
@@ -120,11 +122,30 @@ class LlamaCppCellGemmaBackend(CellGemmaBackend):
             raise RuntimeError(
                 "LlamaCppCellGemmaBackend requires 'cellgym[gguf]' (httpx>=0.27)."
             ) from exc
+        headers: dict[str, str] = {}
+        if self.llamacpp_config.api_key:
+            headers["Authorization"] = f"Bearer {self.llamacpp_config.api_key}"
         self._http_client = httpx.Client(
             base_url=self.llamacpp_config.base_url.rstrip("/"),
             timeout=self.llamacpp_config.timeout_seconds,
+            headers=headers or None,
         )
+        self._owns_client = True
         return self._http_client
+
+    def close(self) -> None:
+        """Close the underlying HTTP client if owned by this backend."""
+        if self._http_client is not None and self._owns_client:
+            close_fn = getattr(self._http_client, "close", None)
+            if callable(close_fn):
+                close_fn()
+            self._http_client = None
+
+    def __enter__(self) -> LlamaCppCellGemmaBackend:
+        return self
+
+    def __exit__(self, *args: object) -> None:
+        self.close()
 
     def health_check(self) -> bool:
         """Verify ``llama-server`` is reachable and ready."""

@@ -124,3 +124,45 @@ def test_llamacpp_non_200_error_handling() -> None:
     )
     with pytest.raises(RuntimeError, match="HTTP 500"):
         backend.predict(query)
+
+
+def test_llamacpp_context_manager_close_and_bearer_auth() -> None:
+    captured_headers: list[dict[str, str]] = []
+    closed_flag = {"closed": False}
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        captured_headers.append(dict(request.headers))
+        return httpx.Response(200, json={"status": "ok"})
+
+    class _FakeHttpxModule:
+        @staticmethod
+        def Client(**kwargs: object) -> httpx.Client:
+            client = httpx.Client(
+                base_url=str(kwargs["base_url"]),
+                headers=kwargs.get("headers"),  # type: ignore[arg-type]
+                transport=httpx.MockTransport(handler),
+            )
+            orig_close = client.close
+
+            def tracked_close() -> None:
+                closed_flag["closed"] = True
+                orig_close()
+
+            client.close = tracked_close  # type: ignore[method-assign]
+            return client
+
+    import sys
+
+    orig_httpx = sys.modules.get("httpx")
+    sys.modules["httpx"] = _FakeHttpxModule  # type: ignore[assignment]
+    try:
+        with LlamaCppCellGemmaBackend(
+            LlamaCppConfig(base_url="http://127.0.0.1:8080", api_key="secret-token")
+        ) as backend:
+            assert backend.health_check() is True
+    finally:
+        if orig_httpx is not None:
+            sys.modules["httpx"] = orig_httpx
+
+    assert closed_flag["closed"] is True
+    assert captured_headers[0]["authorization"] == "Bearer secret-token"
