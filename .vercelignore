@@ -12,4 +12,5 @@ artifacts/
 outputs/
 *.h5ad
 *.parquet
-*.md
+# README.md must ship: pyproject.toml readme field is required by hatchling at wheel-build time.
+CONTRIBUTING.md
