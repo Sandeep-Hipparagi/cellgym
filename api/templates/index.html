@@ -13,6 +13,7 @@
     .brand h1{font-size:16px;font-weight:700;letter-spacing:-0.02em;}
     .brand .dot{color:var(--accent);}
     .badge{font-family:var(--mono);font-size:11px;padding:2px 8px;border:1px solid var(--border);border-radius:999px;color:var(--ink-muted);background:var(--surface);}
+    .badge-warn{border-color:#F59E0B;color:#B45309;background:#FFFBEB;}
     .mode-tabs{display:inline-flex;gap:4px;padding:3px;border:1px solid var(--border);border-radius:8px;background:var(--surface);}
     .mode-tab{padding:6px 12px;border:none;border-radius:6px;background:transparent;color:var(--ink-muted);font-family:var(--mono);font-size:12px;font-weight:600;cursor:pointer;transition:all 0.12s ease;}
     .mode-tab:hover{color:var(--ink);}
@@ -23,10 +24,12 @@
     .nav-links a:hover{color:var(--ink);}
     .api-health-dot{display:inline-block;width:8px;height:8px;margin-right:6px;border-radius:50%;background:#DC2626;vertical-align:middle;}
     .api-health-dot.ok{background:#16A34A;}
+    .api-health-dot.degraded{background:#D97706;}
     [hidden]{display:none !important;}
-    main{max-width:1280px;margin:0 auto;padding:24px 28px 48px;display:grid;grid-template-columns:320px 1fr;gap:24px;align-items:start;}
+    main{max-width:1280px;margin:0 auto;padding:24px 28px;display:grid;grid-template-columns:320px 1fr;gap:24px;align-items:start;}
+    .gguf-shell{max-width:1280px;margin:0 auto;padding:0 28px 48px;display:flex;flex-direction:column;gap:18px;}
     .studio-shell{max-width:1280px;margin:0 auto;padding:24px 28px 48px;display:flex;flex-direction:column;gap:14px;}
-    @media(max-width:900px){main{grid-template-columns:1fr;}header{padding:12px 16px;}main,.studio-shell{padding:18px 16px 36px;}}
+    @media(max-width:900px){main{grid-template-columns:1fr;}header{padding:12px 16px;}main,.studio-shell{padding:18px 16px 24px;}.gguf-shell{padding:0 16px 36px;}}
     .panel{background:var(--surface);border:1px solid var(--border);border-radius:10px;padding:20px;}
     .panel-title{font-size:11px;font-family:var(--mono);text-transform:uppercase;letter-spacing:0.08em;color:var(--ink-muted);margin-bottom:14px;display:flex;justify-content:space-between;align-items:center;}
     .field{margin-bottom:16px;}
@@ -79,11 +82,35 @@
     .studio-sub{font-size:11px;color:#A1A1AA;max-width:440px;}
     @keyframes spin{to{transform:rotate(360deg);}}
     @media(max-width:720px){.studio-frame-wrap{height:max(600px,75vh);min-height:600px;}}
+    .gguf-head{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:12px;}
+    .gguf-title{font-size:15px;font-weight:700;letter-spacing:-0.01em;}
+    .gguf-sub{font-size:12px;color:var(--ink-muted);margin-top:2px;}
+    .spec-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;}
+    .spec-card,.val-card{background:var(--surface);border:1px solid var(--border);border-radius:10px;padding:14px 16px;}
+    .spec-label{font-family:var(--mono);font-size:10px;text-transform:uppercase;letter-spacing:0.08em;color:var(--ink-muted);margin-bottom:4px;}
+    .spec-val{font-family:var(--mono);font-size:14px;font-weight:700;color:var(--ink);}
+    .spec-val.accent{color:var(--accent);}
+    .spec-note{font-size:11px;color:var(--ink-muted);margin-top:4px;line-height:1.45;}
+    .spec-note code,.val-card code,.gguf-footnote code{font-family:var(--mono);font-size:11px;background:var(--bg);padding:1px 4px;border:1px solid var(--border);border-radius:4px;}
+    .cli-grid{display:grid;grid-template-columns:1.35fr 1fr;gap:18px;align-items:stretch;}
+    .cli-box{background:var(--ink);color:#FAFAFA;border-radius:8px;padding:12px 14px;font-family:var(--mono);font-size:12px;overflow-x:auto;display:flex;justify-content:space-between;align-items:center;gap:12px;}
+    .cli-box code{white-space:pre;color:#FAFAFA;}
+    .cli-env{background:var(--bg);border:1px solid var(--border);border-radius:8px;padding:12px 14px;display:flex;flex-direction:column;justify-content:center;gap:4px;}
+    .cli-env-label{font-family:var(--mono);font-size:10px;text-transform:uppercase;letter-spacing:0.06em;color:var(--ink-muted);}
+    .cli-env code{font-family:var(--mono);font-size:12px;color:var(--ink);word-break:break-all;}
+    .tag-rec{display:inline-block;font-family:var(--mono);font-size:10px;font-weight:600;padding:1px 6px;border-radius:4px;background:var(--accent);color:#FFFFFF;margin-right:6px;}
+    .gguf-footnote{margin-top:10px;font-size:11px;color:var(--ink-muted);line-height:1.5;}
+    .val-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;}
+    .val-title{font-family:var(--mono);font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:0.06em;color:var(--ink);margin-bottom:6px;}
+    .val-body{font-size:12px;color:var(--ink-muted);line-height:1.5;}
+    .val-body strong{color:var(--ink);}
+    @media(max-width:960px){.spec-grid{grid-template-columns:repeat(2,1fr);}.cli-grid,.val-grid{grid-template-columns:1fr;}}
+    @media(max-width:560px){.spec-grid{grid-template-columns:1fr;}}
   </style>
 </head>
 <body>
 <header>
-  <div class="brand"><h1>cellgym<span class="dot">.</span></h1><span class="badge" id="backendBadge">v0.2.2</span></div>
+  <div class="brand"><h1>cellgym<span class="dot">.</span></h1><span class="badge" id="backendBadge">v0.2.2</span><span class="badge badge-warn" id="degradedBadge" title="Remote llama.cpp server unreachable; mock fallback active" hidden>degraded</span></div>
   <div class="mode-tabs" role="tablist" aria-label="Workspace mode">
     <button type="button" class="mode-tab" id="tabLab" role="tab" aria-selected="true" aria-controls="panelLab" tabindex="0">RL Virtual Lab</button>
     <button type="button" class="mode-tab" id="tabStudio" role="tab" aria-selected="false" aria-controls="panelStudio" tabindex="-1">Live CellGemma Studio</button>
@@ -126,6 +153,96 @@
       </div>
     </section>
   </main>
+
+  <section class="gguf-shell" id="ggufInsights" aria-labelledby="ggufTitle">
+    <div class="panel">
+      <div class="gguf-head">
+        <div>
+          <h2 class="gguf-title" id="ggufTitle">CellGemma E4B GGUF — Local Runtime &amp; Quantization Insights</h2>
+          <p class="gguf-sub">Token-preserving GGUF conversion of <code>google/cellgemma-e4b</code> for local <code>llama.cpp</code> inference with CellGym.</p>
+        </div>
+        <a class="ghost-btn" href="https://huggingface.co/Sandeep4235/cellgemma-e4b-GGUF" target="_blank" rel="noopener noreferrer">Sandeep4235/cellgemma-e4b-GGUF ↗</a>
+      </div>
+    </div>
+
+    <div class="spec-grid">
+      <div class="spec-card">
+        <div class="spec-label">Parameters</div>
+        <div class="spec-val">8B total / 4.5B active</div>
+        <div class="spec-note"><code>gemma4</code> architecture, base: <code>google/cellgemma-e4b</code></div>
+      </div>
+      <div class="spec-card">
+        <div class="spec-label">Preserved Gene Tokens</div>
+        <div class="spec-val accent">20,256</div>
+        <div class="spec-note"><code>USER_DEFINED</code> in GGUF — <code>253/253</code> exact HF tokenizer parity vs. <code>0/6</code> stock</div>
+      </div>
+      <div class="spec-card">
+        <div class="spec-label">Runtime &amp; Context</div>
+        <div class="spec-val">llama.cpp (b9073e5)</div>
+        <div class="spec-note"><code>-c 8192</code>, raw <code>/completion</code> (<code>temperature=0.7</code>, <code>top_k=64</code>, <code>top_p=0.95</code>)</div>
+      </div>
+      <div class="spec-card">
+        <div class="spec-label">License</div>
+        <div class="spec-val">Apache-2.0</div>
+        <div class="spec-note">Open weights ready for local &amp; Colab T4 serving</div>
+      </div>
+    </div>
+
+    <div class="panel">
+      <div class="panel-title"><span>Direct Downloads / Quantization Artifacts</span><span>Hugging Face GGUF</span></div>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Artifact</th><th>Size</th><th>Precision</th><th>Guidance</th><th>Download</th></tr></thead>
+          <tbody>
+            <tr><td><code>cellgemma-e4b-Q8_0.gguf</code></td><td>8.6 GB</td><td>8-bit</td><td><span class="tag-rec">Default choice</span>Indistinguishable from BF16 within run-to-run noise</td><td><a class="ghost-btn" href="https://huggingface.co/Sandeep4235/cellgemma-e4b-GGUF/resolve/main/cellgemma-e4b-Q8_0.gguf" target="_blank" rel="noopener noreferrer">Download ↗</a></td></tr>
+            <tr><td><code>cellgemma-e4b-Q6_K.gguf</code></td><td>6.8 GB</td><td>6-bit</td><td>Tight VRAM — same measured quality as Q8_0</td><td><a class="ghost-btn" href="https://huggingface.co/Sandeep4235/cellgemma-e4b-GGUF/resolve/main/cellgemma-e4b-Q6_K.gguf" target="_blank" rel="noopener noreferrer">Download ↗</a></td></tr>
+            <tr><td><code>cellgemma-e4b-BF16.gguf</code></td><td>15.5 GB</td><td>16-bit</td><td>Unquantized reference / custom re-quantization</td><td><a class="ghost-btn" href="https://huggingface.co/Sandeep4235/cellgemma-e4b-GGUF/resolve/main/cellgemma-e4b-BF16.gguf" target="_blank" rel="noopener noreferrer">Download ↗</a></td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p class="gguf-footnote"><code>Q4_K_M</code> (<code>6.0 GB</code>) is intentionally excluded because it degrades perturbation prediction (<code>-0.055</code> residual Pearson, 95% CI <code>[-0.088, -0.023]</code>).</p>
+    </div>
+
+    <div class="panel">
+      <div class="panel-title"><span>Quickstart &amp; CLI</span><button type="button" class="ghost-btn" id="copyCliBtn">Copy CLI</button></div>
+      <div class="cli-grid">
+        <div class="cli-box"><code id="cliCmdText">llama-server -hf Sandeep4235/cellgemma-e4b-GGUF:Q8_0 -ngl 99 -c 8192</code></div>
+        <div class="cli-env">
+          <span class="cli-env-label">CellGym Hookup Env Var</span>
+          <code>CELLGEMMA_SERVER_URL=http://127.0.0.1:8080</code>
+        </div>
+      </div>
+    </div>
+
+    <div class="panel">
+      <div class="panel-title"><span>Measured Outcomes &amp; Precision Ladder</span><span>36 eval prompts: K562 CRISPR + A549 Tahoe drugs on T4</span></div>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Variant</th><th>Size</th><th>Residual Pearson vs BF16 (95% CI)</th><th>Paired Diff vs BF16 Noise</th><th>Greedy Agreement</th></tr></thead>
+          <tbody>
+            <tr><td><strong>BF16</strong></td><td>15.5 GB</td><td>0.543 [0.465, 0.622] (noise ceiling)</td><td>n/a</td><td>n/a</td></tr>
+            <tr><td><strong>Q8_0</strong></td><td>8.6 GB</td><td>0.527 [0.451, 0.606]</td><td>-0.016 [-0.044, +0.013]</td><td>0.80 [0.75, 0.84]</td></tr>
+            <tr><td><strong>Q6_K</strong></td><td>6.8 GB</td><td>0.528 [0.453, 0.606]</td><td>-0.015 [-0.041, +0.012]</td><td>0.77 [0.72, 0.82]</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <div class="val-grid">
+      <div class="val-card">
+        <div class="val-title">Tokenizer Parity</div>
+        <div class="val-body"><strong>253 / 253</strong> exact token-ID match with <code>google/cellgemma-e4b</code> (<code>4,484</code> tokens vs. <code>7,272</code> on stock conversion).</div>
+      </div>
+      <div class="val-card">
+        <div class="val-title">Fidelity &amp; T4 Throughput</div>
+        <div class="val-body"><strong>100%</strong> top-1 agreement on confident positions (<code>92%</code> overall), <code>17,554 / 17,555</code> well-formed <code>+GENE</code>/<code>-GENE</code> vocab tokens, <code>~23 tok/s</code> single-request (<code>240–370 tok/s</code> prompt processing) on Colab T4.</div>
+      </div>
+      <div class="val-card">
+        <div class="val-title">15 BF16-Protected Tensors</div>
+        <div class="val-body"><code>blk.{0-9,11,12,13}.ffn_down</code> and <code>blk.{16,23}.proj</code> kept in BF16 (<code>~0.4 GB</code> overhead) to prevent <code>NaN</code> outputs from <code>3e7</code> activation spikes.</div>
+      </div>
+    </div>
+  </section>
 </section>
 
 <section id="panelStudio" class="studio-shell" role="tabpanel" aria-labelledby="tabStudio" hidden>
@@ -223,15 +340,18 @@ async function loadHealth(){
   try{
     const r=await fetch("/api/health",{cache:"no-store"});
     if(!r.ok)throw new Error(`Health check failed with status ${r.status}`);
-    const d=await r.json(),status=d.status||"unavailable",isHealthy=status==="ok";
+    const d=await r.json(),status=d.status||"unavailable",isHealthy=d.status==="ok",isDegraded=d.backend_degraded===true;
     $("apiHealthDot").classList.toggle("ok",isHealthy);
+    $("apiHealthDot").classList.toggle("degraded",isDegraded);
     $("apiHealthLink").setAttribute("aria-label",`API health: ${status}`);
-    $("backendBadge").textContent=`v${d.version||"0.2.2"} · ${d.backend||"mock"}${d.backend_degraded?" (degraded)":""}`;
+    $("backendBadge").textContent=`v${d.version||"0.2.2"}`;
+    $("degradedBadge").hidden=!isDegraded;
     const validSpace=safeHttpsUrl(d.space_url);
     if(validSpace){spaceUrl=validSpace;studioFullscreenLink.href=validSpace;}
   }catch(_){
-    $("apiHealthDot").classList.remove("ok");
+    $("apiHealthDot").classList.remove("ok","degraded");
     $("apiHealthLink").setAttribute("aria-label","API health: unavailable");
+    $("degradedBadge").hidden=true;
   }
 }
 setInterval(loadHealth,30000);
@@ -290,6 +410,12 @@ $("copyJsonBtn").addEventListener("click",async()=>{
   try{if(!navigator.clipboard?.writeText)throw new Error();await navigator.clipboard.writeText(JSON.stringify(lastPayload,null,2));b.textContent="Copied";}
   catch(_){b.textContent="Copy failed";}
   setTimeout(()=>{b.textContent="Copy JSON";},1200);
+});
+$("copyCliBtn").addEventListener("click",async()=>{
+  const b=$("copyCliBtn"),cmd=$("cliCmdText").textContent||"";
+  try{if(!navigator.clipboard?.writeText)throw new Error();await navigator.clipboard.writeText(cmd);b.textContent="Copied";}
+  catch(_){b.textContent="Copy failed";}
+  setTimeout(()=>{b.textContent="Copy CLI";},1200);
 });
 loadHealth();
 </script>

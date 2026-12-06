@@ -17,7 +17,7 @@ from fastapi.testclient import TestClient
 
 def test_vercel_editorial_ui_and_health() -> None:
     assert TEMPLATE_PATH.exists()
-    assert TEMPLATE_PATH.stat().st_size < 24 * 1024
+    assert TEMPLATE_PATH.stat().st_size < 40 * 1024
 
     client = TestClient(app)
 
@@ -29,11 +29,27 @@ def test_vercel_editorial_ui_and_health() -> None:
     assert "Live CellGemma Studio" in res_html.text
     assert 'role="tablist"' in res_html.text
     assert 'href="https://sandeep4235-cellgemma.hf.space"' in res_html.text
+    assert 'id="backendBadge">v0.2.2</span>' in res_html.text
+    assert "· mock" not in res_html.text
+    assert '${d.backend||"mock"}' not in res_html.text
+    assert 'id="degradedBadge"' in res_html.text
     assert 'id="apiHealthDot" class="api-health-dot"' in res_html.text
     assert ".api-health-dot.ok{background:#16A34A;}" in res_html.text
     assert 'd.status==="ok"' in res_html.text
     assert "<iframe" not in res_html.text.lower()
     assert "<gradio-app" not in res_html.text.lower()
+    assert 'if(isStudio&&!studioFrame)mountStudio();' in res_html.text
+
+    # GGUF insights section inside #panelLab
+    panel_lab = res_html.text.split('id="panelLab"', 1)[1].split('id="panelStudio"', 1)[0]
+    assert 'href="https://huggingface.co/Sandeep4235/cellgemma-e4b-GGUF"' in panel_lab
+    for variant in ("Q8_0", "Q6_K", "BF16"):
+        assert variant in panel_lab
+    assert "253 / 253" in panel_lab
+    assert "0.543 [0.465, 0.622]" in panel_lab
+    assert "0.527 [0.451, 0.606]" in panel_lab
+    assert "0.528 [0.453, 0.606]" in panel_lab
+    assert "CELLGEMMA_SERVER_URL=http://127.0.0.1:8080" in panel_lab
 
     res_health = client.get("/api/health")
     assert res_health.status_code == 200
@@ -301,7 +317,7 @@ def test_vercel_ppo_cache_key_thread_safety_pretrained_and_xss_guards(
     assert r_xss.status_code == 422
 
     html = TEMPLATE_PATH.read_text(encoding="utf-8")
-    assert ".innerHTML=" not in html
+    assert ".innerHTML" not in html
     assert "dosageSelect.disabled=isDeclare" in html
     assert "assaySelect.disabled=isDeclare" in html
 
