@@ -1,0 +1,15 @@
+.venv/
+.git/
+.github/
+.mypy_cache/
+.pytest_cache/
+.pytest_tmp/
+.ruff_cache/
+docs/
+tests/
+examples/
+artifacts/
+outputs/
+*.h5ad
+*.parquet
+*.md
