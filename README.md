@@ -4,7 +4,13 @@
 
 CellGym pairs the `google/cellgemma-e4b` biological foundation model with a Gymnasium-compatible Partially Observable Markov Decision Process (POMDP) virtual lab so RL agents can learn multi-step experimental protocols—sequential drug screening, combinatorial CRISPR target discovery, and resistance-sensitization—without humans in the loop.
 
-**[Live RL Virtual Lab (Vercel)](https://cellgym-gamma.vercel.app)** · **[Live CellGemma E4B Studio (HF Space)](https://huggingface.co/spaces/Sandeep4235/cellgemma)** · **[GGUF Weights (`Sandeep4235/cellgemma-e4b-GGUF`)](https://huggingface.co/Sandeep4235/cellgemma-e4b-GGUF)**
+**[Technical Monograph](https://sandeep-hipparagi.github.io/cellgym/)** · **[Live RL Virtual Lab (Vercel)](https://cellgym-gamma.vercel.app)** · **[Live CellGemma E4B Studio (HF Space)](https://huggingface.co/spaces/Sandeep4235/cellgemma)** · **[GGUF Weights (`Sandeep4235/cellgemma-e4b-GGUF`)](https://huggingface.co/Sandeep4235/cellgemma-e4b-GGUF)**
+
+## Product Walkthrough & Architecture Demo
+
+https://github.com/Sandeep-Hipparagi/cellgym/releases/download/media-v2/brag.mp4
+
+[![cellgym demo](docs/assets/media/preview.webp)](https://github.com/Sandeep-Hipparagi/cellgym/releases/tag/media-v2)
 
 <!-- Note: Use https://raw.githubusercontent.com/Sandeep-Hipparagi/cellgym/main/docs/assets/... if publishing long_description to PyPI. -->
 <p align="center">

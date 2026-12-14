@@ -1,0 +1,560 @@
+<!doctype html>
+<html lang="en" class="light">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>CellGym — Biologically Grounded RL Virtual Lab Monograph</title>
+  <meta name="description" content="Open-source, biologically grounded Gymnasium POMDP Reinforcement Learning virtual laboratory powered by google/cellgemma-e4b with 5 anti-reward-hacking guardrail layers." />
+  <meta name="theme-color" content="#FF5500" />
+
+  <meta property="og:type" content="website" />
+  <meta property="og:url" content="https://sandeep-hipparagi.github.io/cellgym/" />
+  <meta property="og:title" content="CellGym — Biologically Grounded RL Virtual Lab" />
+  <meta property="og:description" content="5-layer biological POMDP simulator powered by google/cellgemma-e4b: Hill kinetics, Negative Binomial scRNA-seq noise, OOD guard, and wet-lab budget termination." />
+  <meta property="og:image" content="assets/media/poster.png" />
+
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:title" content="CellGym — Biologically Grounded RL Virtual Lab" />
+  <meta name="twitter:description" content="5-layer biological POMDP simulator powered by google/cellgemma-e4b." />
+  <meta name="twitter:image" content="assets/media/poster.png" />
+
+  <style>
+    @font-face {
+      font-family: "Geist";
+      src: url("assets/fonts/Geist-Regular.woff2") format("woff2");
+      font-weight: 400;
+      font-display: swap;
+    }
+    @font-face {
+      font-family: "Geist";
+      src: url("assets/fonts/Geist-Medium.woff2") format("woff2");
+      font-weight: 500;
+      font-display: swap;
+    }
+    @font-face {
+      font-family: "Geist";
+      src: url("assets/fonts/Geist-Bold.woff2") format("woff2");
+      font-weight: 700;
+      font-display: swap;
+    }
+    @font-face {
+      font-family: "Geist";
+      src: url("assets/fonts/Geist-Black.woff2") format("woff2");
+      font-weight: 900;
+      font-display: swap;
+    }
+    @font-face {
+      font-family: "Geist Mono";
+      src: url("assets/fonts/GeistMono-Regular.woff2") format("woff2");
+      font-weight: 400;
+      font-display: swap;
+    }
+    @font-face {
+      font-family: "Geist Mono";
+      src: url("assets/fonts/GeistMono-Bold.woff2") format("woff2");
+      font-weight: 700;
+      font-display: swap;
+    }
+
+    :root {
+      --milky-white: #FAF9F6;
+      --obsidian-black: #0D0D0D;
+      --signal-orange: #FF5500;
+      --signal-orange-text: #C94100;
+
+      --surface-bg: var(--milky-white);
+      --surface-elev: #FFFFFF;
+      --surface-subtle: #F2EFE9;
+      --surface-ink: var(--obsidian-black);
+      --surface-ink-soft: #363430;
+      --surface-ink-dim: #5F5B54;
+      --surface-rule: #DDD7CE;
+      --accent-link: var(--signal-orange-text);
+      --accent-soft: rgba(255, 85, 0, 0.10);
+
+      --sim-bg: var(--obsidian-black);
+      --sim-elev: #161616;
+      --sim-ink: var(--milky-white);
+      --sim-ink-soft: #D6D3CB;
+      --sim-ink-dim: #9B978F;
+      --sim-rule: #2A2A2A;
+
+      --radius-sm: 6px;
+      --radius-md: 12px;
+      --radius-lg: 18px;
+      --radius-pill: 9999px;
+      --max-page: 1360px;
+    }
+
+    html.dark {
+      --surface-bg: var(--obsidian-black);
+      --surface-elev: #151515;
+      --surface-subtle: #1C1C1C;
+      --surface-ink: var(--milky-white);
+      --surface-ink-soft: #D6D3CB;
+      --surface-ink-dim: #9B978F;
+      --surface-rule: #292929;
+      --accent-link: var(--signal-orange);
+      --accent-soft: rgba(255, 85, 0, 0.14);
+    }
+
+    *, *::before, *::after { box-sizing: border-box; }
+    html, body { margin: 0; padding: 0; scroll-behavior: smooth; }
+    body {
+      font-family: "Geist", system-ui, sans-serif;
+      -webkit-font-smoothing: antialiased;
+      line-height: 1.5;
+      background: var(--surface-bg);
+      color: var(--surface-ink);
+    }
+    img, video { display: block; max-width: 100%; height: auto; }
+    a { color: inherit; text-decoration: none; }
+    button { font: inherit; cursor: pointer; border: none; background: none; color: inherit; }
+
+    .skip-link {
+      position: absolute; top: -100px; left: 16px;
+      background: var(--obsidian-black); color: var(--milky-white);
+      padding: 10px 16px; border-radius: var(--radius-sm);
+      font-family: "Geist Mono", monospace; font-size: 13px; font-weight: 700; z-index: 9999;
+    }
+    .skip-link:focus { top: 16px; outline: 2px solid var(--milky-white); }
+
+    /* HERO */
+    .hero {
+      background: var(--signal-orange);
+      color: var(--obsidian-black);
+      padding: clamp(20px, 3.5vw, 48px);
+      display: grid;
+      grid-template-rows: auto 1fr auto;
+      gap: clamp(28px, 4vw, 52px);
+      border-bottom: 2px solid var(--obsidian-black);
+    }
+    .topbar {
+      display: flex; align-items: center; justify-content: space-between;
+      gap: 16px; flex-wrap: wrap;
+      font-family: "Geist Mono", monospace; font-size: 13px;
+      max-width: var(--max-page); margin: 0 auto; width: 100%;
+    }
+    .topbar-left { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+    .mark { font-weight: 800; font-size: 15px; }
+    .status-pill {
+      display: inline-flex; align-items: center; gap: 8px;
+      background: var(--obsidian-black); color: var(--milky-white);
+      padding: 5px 12px; border-radius: var(--radius-pill);
+      font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em;
+    }
+    .pulse-dot { width: 6px; height: 6px; border-radius: 50%; background: #22C55E; }
+    .topbar nav { display: flex; gap: 18px; flex-wrap: wrap; font-weight: 600; }
+    .topbar nav a:hover { text-decoration: underline; text-underline-offset: 4px; }
+    .topbar-actions { display: flex; gap: 10px; align-items: center; }
+    .pill-btn {
+      background: var(--obsidian-black); color: var(--milky-white);
+      padding: 6px 12px; border-radius: var(--radius-pill);
+      font-family: "Geist Mono", monospace; font-size: 11px; font-weight: 700;
+    }
+
+    .hero-main {
+      display: grid; grid-template-columns: 1.12fr 0.88fr;
+      gap: clamp(28px, 4vw, 56px); align-items: center;
+      max-width: var(--max-page); margin: 0 auto; width: 100%;
+    }
+    @media (max-width: 960px) { .hero-main { grid-template-columns: 1fr; } }
+
+    .hero-tagline {
+      font-family: "Geist Mono", monospace; font-size: 12.5px; font-weight: 700;
+      text-transform: uppercase; letter-spacing: 0.05em; margin: 0 0 14px 0;
+    }
+    .hero-headline {
+      font-size: clamp(38px, 5vw, 72px); line-height: 0.96; letter-spacing: -0.04em;
+      font-weight: 900; margin: 0 0 20px 0; text-transform: lowercase;
+    }
+    .hero-headline .emph {
+      background: var(--obsidian-black); color: var(--milky-white);
+      padding: 0 0.12em; border-radius: 4px; display: inline-block;
+    }
+    .hero-sub { font-size: 18px; line-height: 1.48; max-width: 54ch; color: #261209; margin: 0 0 22px 0; }
+    .hero-cta-row { display: flex; flex-wrap: wrap; gap: 12px; }
+    .cta-dark {
+      background: var(--obsidian-black); color: var(--milky-white);
+      font-family: "Geist Mono", monospace; font-size: 13px; font-weight: 700;
+      padding: 11px 18px; border-radius: var(--radius-sm);
+    }
+    .cta-ghost {
+      border: 1.5px solid var(--obsidian-black); color: var(--obsidian-black);
+      background: rgba(250, 249, 246, 0.25);
+      font-family: "Geist Mono", monospace; font-size: 13px; font-weight: 700;
+      padding: 10px 16px; border-radius: var(--radius-sm);
+    }
+
+    /* SIMULATOR */
+    .hero-sim-card {
+      background: var(--sim-elev); color: var(--sim-ink);
+      border: 1px solid var(--sim-rule); border-radius: var(--radius-lg);
+      padding: 22px; display: flex; flex-direction: column; gap: 14px;
+      box-shadow: 0 24px 50px -14px rgba(13, 13, 13, 0.45);
+    }
+    .sim-header { display: flex; align-items: center; justify-content: space-between; border-bottom: 1px solid var(--sim-rule); padding-bottom: 10px; }
+    .sim-dots { display: flex; gap: 6px; }
+    .sim-dot { width: 10px; height: 10px; border-radius: 50%; }
+    .sim-dot.red { background: #FF5F56; }
+    .sim-dot.yellow { background: #FFBD2E; }
+    .sim-dot.green { background: #27C93F; }
+    .sim-title { font-family: "Geist Mono", monospace; font-size: 11px; color: var(--sim-ink-dim); }
+    .sim-query-box { background: var(--sim-bg); border: 1px solid var(--sim-rule); border-radius: var(--radius-sm); padding: 10px 14px; }
+    .sim-query-label { font-family: "Geist Mono", monospace; font-size: 10px; color: var(--sim-ink-dim); text-transform: uppercase; display: block; }
+    .sim-query-text { font-family: "Geist Mono", monospace; font-size: 12.5px; color: var(--signal-orange); font-weight: 700; }
+    .sim-graph { display: flex; flex-direction: column; gap: 7px; }
+    .sim-step {
+      display: flex; align-items: center; gap: 12px; padding: 8px 12px;
+      background: var(--sim-bg); border-radius: var(--radius-sm); border: 1px solid transparent;
+    }
+    .sim-step[data-state="active"] { border-color: var(--signal-orange); }
+    .sim-step[data-state="success"] { border-color: #27C93F; }
+    .sim-step[data-state="repair"] { border-color: #F59E0B; background: rgba(245, 158, 11, 0.1); }
+    .step-indicator {
+      width: 22px; height: 22px; border-radius: 50%; background: var(--sim-rule);
+      color: var(--sim-ink-dim); display: flex; align-items: center; justify-content: center;
+      font-family: "Geist Mono", monospace; font-size: 11px; font-weight: 700; flex-shrink: 0;
+    }
+    .sim-step[data-state="active"] .step-indicator { background: var(--signal-orange); color: var(--obsidian-black); }
+    .sim-step[data-state="success"] .step-indicator { background: #27C93F; color: var(--obsidian-black); }
+    .sim-step[data-state="repair"] .step-indicator { background: #F59E0B; color: var(--obsidian-black); }
+    .step-details { flex: 1; }
+    .step-name { display: flex; justify-content: space-between; font-size: 12px; font-weight: 700; }
+    .step-metric { font-family: "Geist Mono", monospace; font-size: 10px; color: var(--sim-ink-dim); }
+    .step-desc { font-size: 11px; color: var(--sim-ink-soft); }
+    .sim-controls { display: flex; gap: 8px; flex-wrap: wrap; }
+    .sim-btn {
+      flex: 1; padding: 9px 12px; background: var(--signal-orange); color: var(--obsidian-black);
+      font-family: "Geist Mono", monospace; font-size: 11px; font-weight: 700; border-radius: var(--radius-sm);
+    }
+    .sim-btn.alt { background: #F59E0B; }
+    .sim-reset { padding: 9px 12px; background: var(--sim-rule); color: var(--sim-ink); font-family: "Geist Mono", monospace; font-size: 11px; border-radius: var(--radius-sm); }
+
+    .hero-foot {
+      display: grid; grid-template-columns: 1.15fr 0.85fr; gap: 24px;
+      max-width: var(--max-page); margin: 0 auto; width: 100%; align-items: start;
+    }
+    @media (max-width: 860px) { .hero-foot { grid-template-columns: 1fr; } }
+    .install-stack { display: flex; flex-direction: column; gap: 8px; }
+    .install-label { font-family: "Geist Mono", monospace; font-size: 11px; font-weight: 700; text-transform: uppercase; color: #261209; }
+    .install {
+      background: var(--obsidian-black); color: var(--milky-white);
+      padding: 10px 14px; border-radius: var(--radius-sm);
+      font-family: "Geist Mono", monospace; font-size: 12.5px;
+      display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 0;
+    }
+    .install code { font-family: inherit; overflow-x: auto; white-space: nowrap; }
+    .install .prompt { color: var(--signal-orange); margin-right: 6px; }
+    .copy {
+      background: rgba(250, 249, 246, 0.18); color: var(--milky-white);
+      font-family: "Geist Mono", monospace; font-size: 11px; padding: 4px 9px; border-radius: var(--radius-sm); flex-shrink: 0;
+    }
+    .copy[data-state="copied"] { background: #22C55E; color: var(--obsidian-black); font-weight: 700; }
+
+    .hlb-card {
+      background: var(--milky-white); color: var(--obsidian-black);
+      border: 2px solid var(--obsidian-black); border-radius: var(--radius-md);
+      padding: 20px 24px; box-shadow: 6px 6px 0 var(--obsidian-black);
+    }
+    .hlb-title { font-size: 17px; font-weight: 800; margin: 0 0 8px 0; }
+    .hlb-copy { font-size: 13.5px; color: #2E2C28; margin: 0 0 12px 0; }
+    .hlb-facts { list-style: none; padding: 0; margin: 0; display: flex; flex-wrap: wrap; gap: 8px 16px; font-family: "Geist Mono", monospace; font-size: 11px; font-weight: 700; }
+    .hlb-facts li::before { content: "■ "; color: var(--signal-orange); }
+
+    /* VIDEO BAND */
+    .video-section { background: var(--obsidian-black); color: var(--milky-white); padding: clamp(48px, 6vw, 84px) clamp(20px, 3.5vw, 48px); }
+    .section-inner { max-width: var(--max-page); margin: 0 auto; }
+    .video-card { background: #141414; border: 1px solid #2A2A2A; border-radius: var(--radius-lg); overflow: hidden; max-width: 960px; margin-top: 24px; }
+    .video-frame { aspect-ratio: 16/9; background: #080808; position: relative; }
+    .video-frame video { width: 100%; height: 100%; object-fit: cover; }
+    .video-bar { padding: 14px 20px; display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; border-top: 1px solid #2A2A2A; font-family: "Geist Mono", monospace; font-size: 12px; color: #CFCBC2; }
+    .video-bar a { color: var(--signal-orange); text-decoration: underline; }
+
+    /* MAIN SECTIONS */
+    .section { padding: clamp(52px, 6.5vw, 96px) clamp(20px, 3.5vw, 48px); max-width: var(--max-page); margin: 0 auto; }
+    .section-divider { border-bottom: 1px solid var(--surface-rule); }
+    .section-eyebrow { font-family: "Geist Mono", monospace; font-size: 12px; font-weight: 700; color: var(--accent-link); text-transform: uppercase; letter-spacing: 0.08em; margin: 0 0 8px 0; }
+    .section-title { font-size: clamp(28px, 4vw, 52px); font-weight: 900; letter-spacing: -0.03em; margin: 0 0 12px 0; text-transform: lowercase; }
+    .section-title em { font-style: italic; color: var(--accent-link); }
+    .section-desc { font-size: 16.5px; color: var(--surface-ink-soft); max-width: 68ch; margin: 0 0 28px 0; }
+
+    .grid-2 { display: grid; grid-template-columns: repeat(2, 1fr); gap: 20px; }
+    @media (max-width: 820px) { .grid-2 { grid-template-columns: 1fr; } }
+
+    .card {
+      background: var(--surface-elev); border: 1px solid var(--surface-rule);
+      border-radius: var(--radius-md); padding: 22px; display: flex; flex-direction: column; gap: 10px;
+    }
+    .card-tag { font-family: "Geist Mono", monospace; font-size: 11px; font-weight: 700; color: var(--accent-link); }
+    .card h3 { margin: 0; font-size: 19px; font-weight: 800; }
+    .card p { margin: 0; font-size: 14px; color: var(--surface-ink-soft); line-height: 1.55; }
+    .shot-frame { border: 1px solid var(--surface-rule); border-radius: var(--radius-md); overflow: hidden; background: var(--surface-elev); padding: 14px; }
+    .shot-frame img { border-radius: 8px; }
+    .shot-cap { font-family: "Geist Mono", monospace; font-size: 11.5px; color: var(--surface-ink-dim); margin-top: 10px; }
+
+    .table-wrap { overflow-x: auto; background: var(--surface-elev); border: 1px solid var(--surface-rule); border-radius: var(--radius-md); }
+    table { width: 100%; border-collapse: collapse; font-size: 13.5px; text-align: left; }
+    th { font-family: "Geist Mono", monospace; font-size: 11px; text-transform: uppercase; color: var(--surface-ink-dim); padding: 12px 16px; border-bottom: 1px solid var(--surface-rule); background: var(--surface-subtle); }
+    td { padding: 12px 16px; border-bottom: 1px solid var(--surface-rule); color: var(--surface-ink-soft); font-family: "Geist Mono", monospace; font-size: 12.5px; }
+    tr:last-child td { border-bottom: none; }
+
+    .outro { background: var(--signal-orange); color: var(--obsidian-black); padding: clamp(48px, 6vw, 84px) clamp(20px, 3.5vw, 48px); border-top: 2px solid var(--obsidian-black); }
+    .outro-inner { max-width: var(--max-page); margin: 0 auto; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 24px; }
+    .outro-title { font-size: clamp(32px, 5vw, 60px); font-weight: 900; letter-spacing: -0.04em; margin: 0; text-transform: lowercase; }
+    .outro-links { display: flex; gap: 10px; flex-wrap: wrap; font-family: "Geist Mono", monospace; font-size: 12.5px; font-weight: 700; }
+    .outro-links a { padding: 10px 16px; border-radius: var(--radius-sm); background: var(--obsidian-black); color: var(--milky-white); }
+  </style>
+</head>
+<body>
+  <a class="skip-link" href="#main">skip to content</a>
+
+  <header class="hero">
+    <div class="topbar">
+      <div class="topbar-left">
+        <span class="mark">/cellgym</span>
+        <span class="status-pill"><span class="pulse-dot"></span> v0.2.2 · CI Green</span>
+      </div>
+      <nav aria-label="primary">
+        <a href="#walkthrough">walkthrough</a>
+        <a href="#architecture">5-layer pomdp</a>
+        <a href="#benchmarks">benchmarks</a>
+        <a href="#studio">live studio</a>
+        <a href="https://sandeep-hipparagi.github.io/Sandeep-Hipparagi/" target="_blank" rel="noopener noreferrer">portfolio ↗</a>
+      </nav>
+      <div class="topbar-actions">
+        <button id="theme-toggle-btn" class="pill-btn" type="button">theme</button>
+      </div>
+    </div>
+
+    <div class="hero-main">
+      <div>
+        <p class="hero-tagline">technical monograph · google/cellgemma-e4b · gymnasium pomdp</p>
+        <h1 class="hero-headline">biologically grounded <span class="emph">rl virtual lab.</span></h1>
+        <p class="hero-sub">CellGym pairs Google DeepMind's <strong>google/cellgemma-e4b</strong> biological foundation model with a 5-layer anti-reward-hacking POMDP environment so RL policies learn sequential drug screening and CRISPR target discovery without cheating.</p>
+        <div class="hero-cta-row">
+          <a class="cta-dark" href="https://cellgym-gamma.vercel.app" target="_blank" rel="noopener noreferrer">Open Live Lab (Vercel) ↗</a>
+          <a class="cta-ghost" href="https://huggingface.co/spaces/Sandeep4235/cellgemma" target="_blank" rel="noopener noreferrer">HF ZeroGPU Space ↗</a>
+          <a class="cta-ghost" href="https://github.com/Sandeep-Hipparagi/cellgym" target="_blank" rel="noopener noreferrer">GitHub Source ↗</a>
+        </div>
+      </div>
+
+      <aside class="hero-sim-card" aria-label="5-Layer Biological Guardrail Trace Simulator">
+        <div class="sim-header">
+          <div class="sim-dots"><span class="sim-dot red"></span><span class="sim-dot yellow"></span><span class="sim-dot green"></span></div>
+          <span class="sim-title">BioLabEnv / thyroid_gpnmb</span>
+        </div>
+        <div class="sim-query-box">
+          <span class="sim-query-label">Protocol Step</span>
+          <span class="sim-query-text">Marimastat / NVP-BHG712 + TARGETED_PANEL_50</span>
+        </div>
+        <div class="sim-graph">
+          <div class="sim-step" data-step-num="1" data-state="idle"><span class="step-indicator">5</span><div class="step-details"><div class="step-name"><span>L5: LabBudgetManager</span><span class="step-metric">USD &amp; viability</span></div><div class="step-desc">Enforces reagent budget, assay cost &amp; viability &gt;= 0.05</div></div></div>
+          <div class="sim-step" data-step-num="2" data-state="idle"><span class="step-indicator">4</span><div class="step-details"><div class="step-name"><span>L4: OODGuard</span><span class="step-metric">SMILES &amp; variance</span></div><div class="step-desc">Blocks unphysiological doses &amp; measures N-rollout drift</div></div></div>
+          <div class="sim-step" data-step-num="3" data-state="idle"><span class="step-indicator">2</span><div class="step-details"><div class="step-name"><span>L2: CellGemmaTransition</span><span class="step-metric">Hill kinetics</span></div><div class="step-desc">Queries CellGemma backend + [0, 16] log2 saturation</div></div></div>
+          <div class="sim-step" data-step-num="4" data-state="idle"><span class="step-indicator">1</span><div class="step-details"><div class="step-name"><span>L1: CellPopulationState</span><span class="step-metric">64 x 20k genes</span></div><div class="step-desc">Evolves clonal persisters &amp; cellular stress state</div></div></div>
+          <div class="sim-step" data-step-num="5" data-state="idle"><span class="step-indicator">3</span><div class="step-details"><div class="step-name"><span>L3: AssayNoiseInjector</span><span class="step-metric">NB + dropout</span></div><div class="step-desc">Emits noisy 50-gene panel observation &amp; reward</div></div></div>
+        </div>
+        <div class="sim-controls">
+          <button id="sim-run-btn" class="sim-btn" type="button">▶ Run B-CPAP Protocol</button>
+          <button id="sim-fail-btn" class="sim-btn alt" type="button">⚡ Test Disallowed Action</button>
+          <button id="sim-reset-btn" class="sim-reset" type="button">↺ Reset</button>
+        </div>
+        <div style="font-family: 'Geist Mono', monospace; font-size: 11px; color: var(--sim-ink-dim); text-align: center;">Status: <span id="sim-status-text" style="color: var(--signal-orange);">ready</span></div>
+      </aside>
+    </div>
+
+    <div class="hero-foot">
+      <div class="install-stack">
+        <span class="install-label">install environment &amp; gguf backend</span>
+        <pre class="install"><button class="copy" type="button" data-copy='uv pip install -e ".[dev,gguf]"'>copy</button><code><span class="prompt">$</span> uv pip install -e ".[dev,gguf]"</code></pre>
+        <span class="install-label">run local cellgemma-e4b gguf server (3,509 HF downloads)</span>
+        <pre class="install"><button class="copy" type="button" data-copy="llama-server -hf Sandeep4235/cellgemma-e4b-GGUF:Q8_0 -ngl 99 -c 8192">copy</button><code><span class="prompt">$</span> llama-server -hf Sandeep4235/cellgemma-e4b-GGUF:Q8_0 -ngl 99 -c 8192</code></pre>
+      </div>
+      <aside class="hlb-card">
+        <h2 class="hlb-title">Monograph Summary</h2>
+        <p class="hlb-copy">Evaluates multi-step small-molecule sensitization and resistance detection (`TPC-1`) with strict action-space masking and partial observability.</p>
+        <ul class="hlb-facts">
+          <li>42 Pytest Checks (8 Suites)</li>
+          <li>MyPy Strict &amp; Ruff Clean</li>
+          <li>3,509 HF GGUF Downloads</li>
+          <li>20,256 Preserved Gene Tokens</li>
+        </ul>
+      </aside>
+    </div>
+  </header>
+
+  <section class="video-section" id="walkthrough">
+    <div class="section-inner">
+      <p class="section-eyebrow" style="color: var(--signal-orange);">45s 1080p walkthrough · media-v2</p>
+      <h2 class="section-title">architecture <em>walkthrough.</em></h2>
+      <div class="video-card">
+        <div class="video-frame">
+          <video controls playsinline preload="metadata" poster="assets/media/poster.png" aria-label="CellGym 45s architecture walkthrough video">
+            <source src="https://github.com/Sandeep-Hipparagi/cellgym/releases/download/media-v2/brag.mp4" type="video/mp4" />
+          </video>
+        </div>
+        <div class="video-bar">
+          <span>45s H.264 walkthrough · rendered with /brag &amp; Hyperframes</span>
+          <a href="https://github.com/Sandeep-Hipparagi/cellgym/releases/tag/media-v2" target="_blank" rel="noopener noreferrer">Release media-v2 (brag.mp4) ↗</a>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <main id="main">
+    <section class="section section-divider" id="architecture">
+      <p class="section-eyebrow">biological guardrails against rl reward hacking</p>
+      <h2 class="section-title">5-layer <em>pomdp architecture.</em></h2>
+      <p class="section-desc">Each layer isolates a real wet-lab failure mode so `BaselinePPOAgent` cannot exploit unphysical shortcuts.</p>
+
+      <div class="grid-2">
+        <article class="card">
+          <span class="card-tag">LAYER 1 · STATE</span>
+          <h3>CellPopulationState</h3>
+          <p>Models 64+ heterogeneous subclones (including drug-tolerant persisters) across ~20,000 protein-coding genes, culture viability [0.0, 1.0], passage number, and accumulated stress.</p>
+        </article>
+        <article class="card">
+          <span class="card-tag">LAYER 2 · TRANSITION</span>
+          <h3>CellGemmaTransition</h3>
+          <p>Applies non-linear Hill-equation dose-response curves, soft ceiling saturation ([0, 16] log2(1+CPM)), drug desensitization, and Darwinian selection across Small Molecules, Cytokines, and CRISPR.</p>
+        </article>
+        <article class="card">
+          <span class="card-tag">LAYER 3 · OBSERVATION</span>
+          <h3>AssayNoiseInjector</h3>
+          <p>Simulates log-normal library size variance, Gamma-Poisson Negative Binomial overdispersion, logistic zero-inflation dropout, and 50-gene targeted assay masking.</p>
+        </article>
+        <article class="card">
+          <span class="card-tag">LAYER 4 &amp; 5 · GUARDRAILS</span>
+          <h3>OODGuard &amp; LabBudgetManager</h3>
+          <p>Rejects unphysiological doses, malformed SMILES, and >2 simultaneous CRISPR edits while enforcing reagent USD, sequencing cost, and viability &lt; 0.05 termination.</p>
+        </article>
+      </div>
+    </section>
+
+    <section class="section section-divider" id="benchmarks">
+      <p class="section-eyebrow">thyroid_gpnmb prospective benchmark · MockCellGemmaBackend</p>
+      <h2 class="section-title">cohort <em>benchmarks.</em></h2>
+      <p class="section-desc">Evaluated on `MockCellGemmaBackend` (stochastic Perturb-seq priors + `scrna_realistic` noise, 12 eval episodes). On `random_blinded`, agents must run diagnostic panel assays (`1.75` avg) before intervening or calling `DECLARE_RESISTANT`.</p>
+
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr><th>Cohort</th><th>Agent</th><th>Mean Return</th><th>Solve Rate</th><th>GPNMB FC</th><th>CAR-T Killing</th><th>Top Protocol</th></tr>
+          </thead>
+          <tbody>
+            <tr><td>B-CPAP</td><td>RandomAgent</td><td>-2.000</td><td>8%</td><td>2.62x</td><td>0.192</td><td>DECLARE_RESISTANT</td></tr>
+            <tr><td>B-CPAP</td><td><strong>BaselinePPOAgent</strong></td><td><strong>+7.874</strong></td><td><strong>100%</strong></td><td>5.72x</td><td><strong>0.722</strong></td><td>NVP-BHG712</td></tr>
+            <tr><td>IHH-4</td><td>RandomAgent</td><td>-1.177</td><td>17%</td><td>2.59x</td><td>0.257</td><td>DECLARE_RESISTANT</td></tr>
+            <tr><td>IHH-4</td><td><strong>BaselinePPOAgent</strong></td><td><strong>+7.955</strong></td><td><strong>100%</strong></td><td>6.39x</td><td><strong>0.691</strong></td><td>NVP-BHG712</td></tr>
+            <tr><td>TPC-1</td><td>RandomAgent</td><td>+0.455</td><td>33%</td><td>0.84x</td><td>0.012</td><td>DECLARE_RESISTANT</td></tr>
+            <tr><td>TPC-1</td><td><strong>BaselinePPOAgent</strong></td><td><strong>+6.939</strong></td><td><strong>100%</strong></td><td>0.84x</td><td>0.012</td><td>Tesaglitazar -> DECLARE_RESISTANT</td></tr>
+            <tr><td>random_blinded</td><td>RandomAgent</td><td>-2.993</td><td>0%</td><td>0.99x</td><td>0.074</td><td>DECLARE_RESISTANT</td></tr>
+            <tr><td>random_blinded</td><td><strong>BaselinePPOAgent</strong></td><td><strong>+8.559</strong></td><td><strong>100%</strong></td><td>12.64x</td><td><strong>0.684</strong></td><td>vemurafenib</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="section" id="studio">
+      <p class="section-eyebrow">live deployment &amp; gguf artifacts</p>
+      <h2 class="section-title">virtual lab &amp; <em>cellgemma studio.</em></h2>
+      <p class="section-desc">Interactive Vercel frontend (`api/index.py`) paired with pre-trained `thyroid_gpnmb` PPO `.npz` checkpoints and the `Sandeep4235/cellgemma-e4b-GGUF` weights (`20,256` preserved `USER_DEFINED` gene tokens, `253/253` tokenizer parity, `3,509` HF downloads).</p>
+
+      <div class="grid-2">
+        <div class="shot-frame">
+          <img src="assets/rl-virtual-lab-bcpap.png" alt="CellGym RL Virtual Lab B-CPAP trajectory screenshot" />
+          <div class="shot-cap">RL Virtual Lab (`thyroid_gpnmb`): `B-CPAP` Marimastat 3-step rollout -> `5.86x` GPNMB &amp; `0.729` CAR-T killing.</div>
+        </div>
+        <div class="shot-frame">
+          <img src="assets/cellgemma-studio-panobinostat.png" alt="Live CellGemma E4B Studio Panobinostat perturbation screenshot" />
+          <div class="shot-cap">Live CellGemma E4B Studio (`A549` + `Panobinostat 0.50 uM`): Stage 2 `ExpressionDecoder` radial shift plot.</div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="outro">
+    <div class="outro-inner">
+      <div>
+        <h2 class="outro-title">cellgym monograph.</h2>
+        <p style="margin: 8px 0 0 0; font-family: 'Geist Mono', monospace; font-size: 13px;">Apache-2.0 · Sandeep Hipparagi</p>
+      </div>
+      <div class="outro-links">
+        <a href="https://cellgym-gamma.vercel.app" target="_blank" rel="noopener noreferrer">Vercel Lab ↗</a>
+        <a href="https://huggingface.co/Sandeep4235/cellgemma-e4b-GGUF" target="_blank" rel="noopener noreferrer">HF GGUF ↗</a>
+        <a href="https://github.com/Sandeep-Hipparagi/cellgym" target="_blank" rel="noopener noreferrer">GitHub ↗</a>
+        <a href="https://sandeep-hipparagi.github.io/Sandeep-Hipparagi/" target="_blank" rel="noopener noreferrer">Portfolio ↗</a>
+      </div>
+    </div>
+  </footer>
+
+  <script>
+    (() => {
+      const btn = document.getElementById('theme-toggle-btn');
+      const saved = localStorage.getItem('cellgym-theme') || 'light';
+      const apply = (t) => {
+        document.documentElement.classList.remove('light', 'dark');
+        document.documentElement.classList.add(t);
+        try { localStorage.setItem('cellgym-theme', t); } catch (e) {}
+      };
+      apply(saved);
+      if (btn) btn.addEventListener('click', () => apply(document.documentElement.classList.contains('dark') ? 'light' : 'dark'));
+
+      document.querySelectorAll('.copy[data-copy]').forEach(c => {
+        c.addEventListener('click', async () => {
+          try { await navigator.clipboard.writeText(c.dataset.copy || ''); } catch (e) {}
+          c.dataset.state = 'copied';
+          const orig = c.textContent;
+          c.textContent = 'copied';
+          setTimeout(() => { c.dataset.state = ''; c.textContent = orig; }, 1400);
+        });
+      });
+
+      const steps = document.querySelectorAll('.sim-step');
+      const runBtn = document.getElementById('sim-run-btn');
+      const failBtn = document.getElementById('sim-fail-btn');
+      const resetBtn = document.getElementById('sim-reset-btn');
+      const statusEl = document.getElementById('sim-status-text');
+      let timers = [];
+      const reset = () => {
+        timers.forEach(clearTimeout); timers = [];
+        steps.forEach(s => { s.dataset.state = 'idle'; s.querySelector('.step-indicator').textContent = s.dataset.stepNum; });
+        if (statusEl) statusEl.textContent = 'ready';
+      };
+      const play = (failMode) => {
+        reset();
+        const seq = [
+          [0, 0, 'Checking budget & viability gate...', false],
+          [1, 450, failMode ? 'OODGuard flagged disallowed CRISPR action (-2.0 penalty)' : 'OODGuard validated SMILES & dose bounds', failMode],
+          [2, 950, 'Hill kinetics & CellGemma residual decode...', false],
+          [3, 1450, 'Updating 64 subclones x 20k gene state...', false],
+          [4, 1950, failMode ? 'Episode terminated safely on protocol gate' : '50-gene noisy assay emitted -> SOLVED', false]
+        ];
+        seq.forEach(([idx, delay, msg, rep], i) => {
+          timers.push(setTimeout(() => {
+            if (statusEl) statusEl.textContent = msg;
+            if (idx > 0) {
+              const prev = steps[idx - 1];
+              if (prev.dataset.state !== 'repair') prev.dataset.state = 'success';
+              prev.querySelector('.step-indicator').textContent = prev.dataset.state === 'repair' ? '!' : '✓';
+            }
+            const cur = steps[idx];
+            cur.dataset.state = rep ? 'repair' : 'active';
+            cur.querySelector('.step-indicator').textContent = rep ? '!' : '…';
+            if (i === seq.length - 1) {
+              timers.push(setTimeout(() => {
+                cur.dataset.state = 'success';
+                cur.querySelector('.step-indicator').textContent = '✓';
+              }, 450));
+            }
+          }, delay));
+        });
+      };
+      if (runBtn) runBtn.addEventListener('click', () => play(false));
+      if (failBtn) failBtn.addEventListener('click', () => play(true));
+      if (resetBtn) resetBtn.addEventListener('click', reset);
+    })();
+  </script>
+</body>
+</html>

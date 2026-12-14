@@ -12,3 +12,6 @@ outputs/
 *.parquet
 dist/
 build/
+brag-output/
+*.mov
+*.mkv
